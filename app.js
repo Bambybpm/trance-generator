@@ -1,0 +1,496 @@
+/* Trance Melody Generator — lógica de interfaz */
+(function () {
+  'use strict';
+  const E = window.TranceEngine;
+  const $ = (id) => document.getElementById(id);
+
+  // ---------- Estado ----------
+  let song = null;
+  let audio = null;
+  let playing = false;
+  let playTimer = null;
+  let customProg = null;   // null = auto; array de 4 grados si el usuario edita
+  let undoStack = [];
+
+  const PRESET_KEY = 'trance-presets-v1';
+
+  // ---------- Inicialización de controles ----------
+  E.NOTE_NAMES.forEach((n, i) => {
+    const o = document.createElement('option');
+    o.value = i; o.textContent = n;
+    rootSel.appendChild(o);
+  });
+  Object.entries(E.SCALES).forEach(([k, v], i) => {
+    const o = document.createElement('option');
+    o.value = k; o.textContent = v.name;
+    if (i === 0) o.selected = true;
+    $('scale').appendChild(o);
+  });
+  Object.entries(E.STYLES).forEach(([k, v]) => {
+    const o = document.createElement('option');
+    o.value = k; o.textContent = v;
+    $('style').appendChild(o);
+  });
+  E.PROGRESSIONS.forEach((p) => {
+    const o = document.createElement('option');
+    o.value = p.id; o.textContent = p.name;
+    $('progPreset').appendChild(o);
+  });
+  const degLabels = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII'];
+  degLabels.forEach((l, d) => {
+    document.querySelectorAll('.progDeg').forEach((sel) => {
+      const o = document.createElement('option');
+      o.value = d; o.textContent = l;
+      sel.appendChild(o);
+    });
+  });
+
+  function rootSel() { return $('root'); }
+
+  // ---------- Config <-> controles / URL ----------
+  function opts() {
+    return {
+      rootPc: +$('root').value,
+      scale: $('scale').value,
+      style: $('style').value,
+      bars: +$('bars').value,
+      octave: +$('octave').value,
+      bpm: +$('bpm').value,
+      density: +$('density').value / 100,
+      seed: +$('seed').value || 1,
+      includeChords: $('includeChords').checked,
+      progressionId: $('progPreset').value,
+      progression: $('progPreset').value === 'custom' ? customProg : null,
+    };
+  }
+
+  function applyOpts(o) {
+    $('root').value = o.rootPc;
+    $('scale').value = o.scale;
+    $('style').value = o.style;
+    $('bars').value = o.bars;
+    $('octave').value = o.octave;
+    $('bpm').value = o.bpm; $('bpmVal').textContent = o.bpm;
+    $('density').value = Math.round(o.density * 100);
+    $('densVal').textContent = Math.round(o.density * 100) + '%';
+    $('seed').value = o.seed;
+    $('includeChords').checked = o.includeChords;
+    if (o.progression) {
+      customProg = o.progression.slice();
+      $('progPreset').value = 'custom';
+      syncChordCells();
+    } else {
+      $('progPreset').value = o.progressionId || 'auto';
+    }
+  }
+
+  function encodeOpts(o) {
+    const p = new URLSearchParams();
+    p.set('k', o.rootPc); p.set('sc', o.scale); p.set('st', o.style);
+    p.set('b', o.bars); p.set('oc', o.octave); p.set('bpm', o.bpm);
+    p.set('d', Math.round(o.density * 100)); p.set('s', o.seed);
+    p.set('ch', o.includeChords ? 1 : 0);
+    if (o.progression) p.set('pg', o.progression.join(','));
+    else if (o.progressionId !== 'auto') p.set('pi', o.progressionId);
+    return p.toString();
+  }
+
+  function decodeOpts(str) {
+    try {
+      const p = new URLSearchParams(str);
+      if (!p.has('s')) return null;
+      return {
+        rootPc: clampInt(p.get('k'), 0, 11, 9),
+        scale: E.SCALES[p.get('sc')] ? p.get('sc') : 'minor',
+        style: E.STYLES[p.get('st')] ? p.get('st') : 'pluck-melody',
+        bars: clampInt(p.get('b'), 4, 16, 8),
+        octave: clampInt(p.get('oc'), -1, 1, 0),
+        bpm: clampInt(p.get('bpm'), 120, 150, 138),
+        density: clampInt(p.get('d'), 20, 100, 70) / 100,
+        seed: clampInt(p.get('s'), 1, 999999, 1234),
+        includeChords: p.get('ch') !== '0',
+        progressionId: p.get('pi') || 'auto',
+        progression: p.get('pg') ? p.get('pg').split(',').map((v) => clampInt(v, 0, 6, 0)) : null,
+      };
+    } catch (e) { return null; }
+  }
+
+  function clampInt(v, lo, hi, dflt) {
+    const n = parseInt(v, 10);
+    return isNaN(n) ? dflt : Math.max(lo, Math.min(hi, n));
+  }
+
+  function saveLast() {
+    try { localStorage.setItem('trance-last', JSON.stringify(opts())); } catch (e) {}
+  }
+
+  function loadInitial() {
+    const fromUrl = decodeOpts(location.hash.replace(/^#/, ''));
+    if (fromUrl) { applyOpts(fromUrl); return; }
+    try {
+      const last = JSON.parse(localStorage.getItem('trance-last'));
+      if (last && typeof last.seed === 'number') { applyOpts(last); return; }
+    } catch (e) {}
+  }
+
+  // ---------- Editor de acordes ----------
+  function syncChordCells() {
+    const degs = currentProgDegs();
+    document.querySelectorAll('.progDeg').forEach((sel, i) => {
+      sel.value = degs[i];
+    });
+  }
+
+  function currentProgDegs() {
+    const id = $('progPreset').value;
+    if (id === 'custom') return customProg || [0, 0, 0, 0];
+    const found = E.PROGRESSIONS.find((p) => p.id === id);
+    return (found && found.degs) ? found.degs.slice() : null;
+  }
+
+  $('progPreset').addEventListener('change', () => {
+    if ($('progPreset').value === 'custom') {
+      customProg = customProg || [0, 5, 2, 6];
+    }
+    syncChordCells();
+    generate();
+  });
+  document.querySelectorAll('.progDeg').forEach((sel) => {
+    sel.addEventListener('change', () => {
+      customProg = Array.from(document.querySelectorAll('.progDeg')).map((s) => +s.value);
+      $('progPreset').value = 'custom';
+      generate();
+    });
+  });
+
+  // ---------- Generación ----------
+  function generate() {
+    song = E.generate(opts());
+    undoStack = [];
+    $('undo').disabled = true;
+    drawRoll();
+    $('export').disabled = false;
+    const m = song.meta;
+    const progTxt = m.progression.join(' – ');
+    $('meta').innerHTML =
+      `<b>${m.key}</b> · progresión <b>${progTxt}</b> · forma <b>${m.form}</b> · ` +
+      `${m.bars} compases · ${song.notes.length} notas · BPM ${m.bpm}`;
+    stop();
+    saveLast();
+    history.replaceState(null, '', '#' + encodeOpts(opts()));
+  }
+
+  $('bpm').addEventListener('input', () => $('bpmVal').textContent = $('bpm').value);
+  $('density').addEventListener('input', () => $('densVal').textContent = $('density').value + '%');
+  $('randSeed').addEventListener('click', () => {
+    $('seed').value = Math.floor(Math.random() * 99999) + 1;
+    generate();
+  });
+  ['root', 'scale', 'style', 'bars', 'octave', 'bpm', 'density', 'includeChords'].forEach((id) => {
+    $(id).addEventListener('change', generate);
+  });
+  $('gen').addEventListener('click', generate);
+  $('play').addEventListener('click', () => (playing ? stop() : play()));
+  $('export').addEventListener('click', exportMidi);
+
+  // ---------- Piano roll + edición ----------
+  const roll = $('roll');
+  const ctx2d = roll.getContext('2d');
+
+  function viewRange() {
+    const all = song ? song.notes.concat(song.chords) : [];
+    if (!all.length) return { minP: 48, maxP: 84 };
+    return {
+      minP: Math.min(...all.map((n) => n.midi)) - 2,
+      maxP: Math.max(...all.map((n) => n.midi)) + 2,
+    };
+  }
+  let view = { minP: 48, maxP: 84 };
+
+  function pxPerStep() { return roll.width / song.meta.totalSteps; }
+  function stepFromX(x) { return clampInt(Math.round(x / pxPerStep()), 0, song.meta.totalSteps - 1); }
+  function pitchFromY(y) {
+    const span = view.maxP - view.minP;
+    return Math.round(view.maxP - (y / roll.height) * span);
+  }
+  function yFromPitch(p) {
+    const span = view.maxP - view.minP;
+    return roll.height - ((p - view.minP) / span) * roll.height;
+  }
+
+  // ajusta un pitch a la escala más cercana dentro del rango visible
+  function snapPitchToScale(midi) {
+    const steps = song.meta.scaleSteps;
+    const pcs = steps.map((s) => (song.meta.rootPc + s) % 12);
+    let best = null, bestDist = Infinity;
+    for (let m = view.minP; m <= view.maxP; m++) {
+      if (pcs.indexOf(((m % 12) + 12) % 12) === -1) continue;
+      const d = Math.abs(m - midi);
+      if (d < bestDist) { bestDist = d; best = m; }
+    }
+    return best === null ? clampInt(midi, view.minP, view.maxP) : best;
+  }
+
+  function drawRoll() {
+    const W = roll.width, H = roll.height;
+    ctx2d.clearRect(0, 0, W, H);
+    if (!song) return;
+    view = viewRange();
+    const total = song.meta.totalSteps;
+    const px = (s) => (s / total) * W;
+    const py = (p) => H - ((p - view.minP) / (view.maxP - view.minP)) * H;
+    const nh = Math.max(5, H / (view.maxP - view.minP) - 1);
+
+    ctx2d.strokeStyle = '#1c2440';
+    for (let b = 0; b <= song.meta.bars; b++) {
+      ctx2d.beginPath(); ctx2d.moveTo(px(b * 16), 0); ctx2d.lineTo(px(b * 16), H); ctx2d.stroke();
+    }
+    for (let s = 0; s <= total; s += 4) {
+      ctx2d.globalAlpha = s % 16 === 0 ? 0.8 : 0.3;
+      ctx2d.beginPath(); ctx2d.moveTo(px(s), 0); ctx2d.lineTo(px(s), H); ctx2d.stroke();
+      ctx2d.globalAlpha = 1;
+    }
+    for (const n of song.chords) {
+      ctx.fillStyle = 'rgba(0, 212, 255, 0.3)';
+      ctx.fillRect(px(n.start), py(n.midi) - 4, px(n.dur) - 1, 8);
+    }
+    for (const n of song.notes) {
+      const g = ctx2d.createLinearGradient(px(n.start), 0, px(n.start + n.dur), 0);
+      g.addColorStop(0, '#8a6bff'); g.addColorStop(1, '#00d4ff');
+      ctx2d.fillStyle = g;
+      ctx2d.fillRect(px(n.start), py(n.midi) - nh / 2, Math.max(2, px(n.dur) - 1), nh);
+    }
+  }
+
+  // interacción
+  let drag = null; // {mode:'move'|'resize', note, grabDx, undoPushed}
+  function hitNote(x, y) {
+    const total = song.meta.totalSteps;
+    const p = pitchFromY(y);
+    const span = view.maxP - view.minP;
+    const tol = Math.max(6, roll.height / span / 2 + 2);
+    for (let i = song.notes.length - 1; i >= 0; i--) {
+      const n = song.notes[i];
+      const x0 = (n.start / total) * roll.width;
+      const x1 = ((n.start + n.dur) / total) * roll.width;
+      const y0 = yFromPitch(n.midi) - tol;
+      const y1 = yFromPitch(n.midi) + tol;
+      if (x >= x0 - 2 && x <= x1 + 2 && y >= y0 && y <= y1) return n;
+    }
+    return null;
+  }
+
+  function pushUndo() {
+    undoStack.push(JSON.stringify(song.notes));
+    if (undoStack.length > 60) undoStack.shift();
+    $('undo').disabled = false;
+  }
+
+  roll.addEventListener('contextmenu', (e) => e.preventDefault());
+
+  roll.addEventListener('mousedown', (e) => {
+    if (!song) return;
+    const rect = roll.getBoundingClientRect();
+    const x = (e.clientX - rect.left) * (roll.width / rect.width);
+    const y = (e.clientY - rect.top) * (roll.height / rect.height);
+    const hit = hitNote(x, y);
+
+    if (e.button === 2 || e.ctrlKey || e.altKey) {
+      if (hit) {
+        pushUndo();
+        song.notes.splice(song.notes.indexOf(hit), 1);
+        drawRoll();
+      }
+      return;
+    }
+    if (e.button !== 0) return;
+
+    if (hit) {
+      const x1 = ((hit.start + hit.dur) / song.meta.totalSteps) * roll.width;
+      const mode = (x > x1 - 8) ? 'resize' : 'move';
+      pushUndo();
+      drag = { mode, note: hit, grabDy: pitchFromY(y) - hit.midi, grabDx: stepFromX(x) - hit.start };
+    } else {
+      pushUndo();
+      const start = stepFromX(x);
+      const defLen = (song.meta.style === 'uplifting-arp' || song.meta.style === 'gate') ? 1 : 2;
+      const note = { start, dur: defLen, midi: snapPitchToScale(pitchFromY(y)), vel: 96 };
+      song.notes.push(note);
+      song.notes.sort((a, b) => a.start - b.start || a.midi - b.midi);
+      drag = { mode: 'move', note, grabDy: 0, grabDx: 0 };
+    }
+    drawRoll();
+  });
+
+  roll.addEventListener('mousemove', (e) => {
+    if (!drag || !song) return;
+    const rect = roll.getBoundingClientRect();
+    const x = (e.clientX - rect.left) * (roll.width / rect.width);
+    const y = (e.clientY - rect.top) * (roll.height / rect.height);
+    const n = drag.note;
+    if (drag.mode === 'move') {
+      n.start = clampInt(stepFromX(x) - drag.grabDx, 0, song.meta.totalSteps - 1);
+      n.midi = snapPitchToScale(pitchFromY(y) - drag.grabDy);
+    } else {
+      const end = clampInt(stepFromX(x) + 1, n.start + 1, song.meta.totalSteps);
+      n.dur = end - n.start;
+    }
+    drawRoll();
+  });
+
+  window.addEventListener('mouseup', () => {
+    if (drag && song) {
+      song.notes.sort((a, b) => a.start - b.start || a.midi - b.midi);
+      drawRoll();
+    }
+    drag = null;
+  });
+
+  function undo() {
+    if (!undoStack.length || !song) return;
+    song.notes = JSON.parse(undoStack.pop());
+    $('undo').disabled = undoStack.length === 0;
+    drawRoll();
+  }
+  $('undo').addEventListener('click', undo);
+  window.addEventListener('keydown', (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); undo(); }
+  });
+
+  // ---------- Reproducción ----------
+  function noteFreq(midi) { return 440 * Math.pow(2, (midi - 69) / 12); }
+
+  function play() {
+    if (!song) return;
+    stop();
+    audio = new (window.AudioContext || window.webkitAudioContext)();
+    if (audio.state === 'suspended') audio.resume();
+    playing = true;
+    $('play').textContent = '■ Parar';
+
+    const stepSec = 60 / song.meta.bpm / 4;
+    const t0 = audio.currentTime + 0.1;
+    const master = audio.createGain();
+    master.gain.value = 0.5;
+    master.connect(audio.destination);
+
+    const playNote = (n, isChord) => {
+      const t = t0 + n.start * stepSec;
+      const d = Math.max(0.05, n.dur * stepSec);
+      const osc = audio.createOscillator();
+      osc.type = isChord ? 'triangle' : 'sawtooth';
+      osc.frequency.value = noteFreq(n.midi);
+      const filt = audio.createBiquadFilter();
+      filt.type = 'lowpass';
+      filt.frequency.setValueAtTime(isChord ? 900 : 3500, t);
+      filt.frequency.exponentialRampToValueAtTime(isChord ? 700 : 900, t + d);
+      const g = audio.createGain();
+      const v = (n.vel / 127) * (isChord ? 0.16 : 0.3);
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(v, t + 0.015);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+      osc.connect(filt); filt.connect(g); g.connect(master);
+      osc.start(t); osc.stop(t + d + 0.05);
+    };
+
+    song.notes.forEach((n) => playNote(n, false));
+    song.chords.forEach((n) => playNote(n, true));
+
+    playTimer = setTimeout(stop, (song.meta.totalSteps * stepSec + 0.5) * 1000);
+  }
+
+  function stop() {
+    playing = false;
+    $('play').textContent = '▶ Reproducir';
+    if (playTimer) { clearTimeout(playTimer); playTimer = null; }
+    if (audio) { audio.close(); audio = null; }
+  }
+
+  // ---------- Exportación ----------
+  function exportMidi() {
+    if (!song) return;
+    const bytes = E.buildMidiFile(song);
+    const blob = new Blob([bytes], { type: 'audio/midi' });
+    const a = document.createElement('a');
+    const key = song.meta.key.replace(/\s+/g, '-').replace('#', 's');
+    a.href = URL.createObjectURL(blob);
+    a.download = `trance-${key}-${song.meta.bpm}bpm-${Date.now()}.mid`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+    $('status').textContent = '✓ MIDI exportado — arrástralo a tu DAW';
+    setTimeout(() => $('status').textContent = '', 4000);
+  }
+
+  // ---------- Presets ----------
+  function loadPresets() {
+    try { return JSON.parse(localStorage.getItem(PRESET_KEY)) || {}; } catch (e) { return {}; }
+  }
+  function refreshPresetList() {
+    const presets = loadPresets();
+    const sel = $('presetList');
+    sel.innerHTML = '<option value="">— Cargar preset —</option>';
+    Object.keys(presets).sort().forEach((name) => {
+      const o = document.createElement('option');
+      o.value = name; o.textContent = name;
+      sel.appendChild(o);
+    });
+  }
+
+  $('savePreset').addEventListener('click', () => {
+    const name = $('presetName').value.trim();
+    if (!name) { $('status').textContent = 'Escribe un nombre para el preset'; return; }
+    const presets = loadPresets();
+    presets[name] = opts();
+    try {
+      localStorage.setItem(PRESET_KEY, JSON.stringify(presets));
+      refreshPresetList();
+      $('presetList').value = name;
+      $('status').textContent = `✓ Preset "${name}" guardado`;
+    } catch (e) {
+      $('status').textContent = 'No se pudo guardar (almacenamiento lleno)';
+    }
+    setTimeout(() => $('status').textContent = '', 3000);
+  });
+
+  $('presetList').addEventListener('change', () => {
+    const name = $('presetList').value;
+    if (!name) return;
+    const presets = loadPresets();
+    if (presets[name]) { applyOpts(presets[name]); generate(); }
+  });
+
+  $('deletePreset').addEventListener('click', () => {
+    const name = $('presetList').value;
+    if (!name) return;
+    const presets = loadPresets();
+    delete presets[name];
+    localStorage.setItem(PRESET_KEY, JSON.stringify(presets));
+    refreshPresetList();
+    $('status').textContent = `Preset "${name}" borrado`;
+    setTimeout(() => $('status').textContent = '', 3000);
+  });
+
+  $('copyLink').addEventListener('click', () => {
+    const url = location.origin + location.pathname + '#' + encodeOpts(opts());
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(url).then(
+        () => { $('status').textContent = '✓ Enlace copiado — compártelo'; },
+        () => { window.prompt('Copia este enlace:', url); }
+      );
+    } else {
+      window.prompt('Copia este enlace:', url);
+    }
+    setTimeout(() => $('status').textContent = '', 3000);
+  });
+
+  window.addEventListener('hashchange', () => {
+    const o = decodeOpts(location.hash.replace(/^#/, ''));
+    if (o) { applyOpts(o); generate(); }
+  });
+
+  // ---------- Arranque ----------
+  loadInitial();
+  syncChordCells();
+  refreshPresetList();
+  generate();
+})();

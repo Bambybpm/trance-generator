@@ -1,11 +1,16 @@
-/* Trance Melody Engine — generación de melodías y exportación MIDI
- * Sin dependencias. Funciona en navegador y en Node (para tests). */
+/* Trance Melody Engine v2 — generación musical estructurada y exportación MIDI
+ * Sin dependencias. Funciona en navegador y en Node (para tests).
+ *
+ * Las melodías se construyen con forma de frase (A–A'–B–resolución),
+ * notas de acorde en tiempos fuertes, notas de paso en débiles,
+ * saltos que se resuelven por grado conjunto y arco de tensión. */
 (function (root) {
   'use strict';
 
   const PPQ = 480;
   const STEPS_PER_BAR = 16; // semicorcheas
   const TICKS_PER_STEP = PPQ / 4;
+  const STEPS_PER_PHRASE = 32; // frase de 2 compases
 
   const SCALES = {
     minor: { name: 'Menor natural', steps: [0, 2, 3, 5, 7, 8, 10] },
@@ -17,20 +22,22 @@
 
   const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 
-  // Progresiones típicas del trance, en grados del modo (0-index)
-  const PROGRESSIONS = [
-    [0, 5, 2, 6], // i - VI - III - VII  (Am F C G)
-    [0, 6, 5, 6], // i - VII - VI - VII
-    [0, 3, 5, 4], // i - iv - VI - v
-    [5, 3, 0, 4], // VI - iv - i - v
-    [0, 5, 3, 4], // i - VI - iv - v
-  ];
-
   const STYLES = {
-    'uplifting-arp': 'Uplifting arpegio (16ths continuos)',
-    'pluck-melody': 'Pluck melódico (frases)',
-    'big-room': 'Big room (espacioso + rolls)',
+    'uplifting-arp': 'Uplifting arpegio',
+    'pluck-melody': 'Pluck melódico',
+    'sustained-lead': 'Lead sostenido',
+    'gate': 'Trance gate',
+    'big-room': 'Big room',
   };
+
+  const PROGRESSIONS = [
+    { id: 'auto', name: 'Auto', degs: null },
+    { id: 'clasica', name: 'Clásica (i – VI – III – VII)', degs: [0, 5, 2, 6] },
+    { id: 'epica', name: 'Épica (VI – VII – i – i)', degs: [5, 6, 0, 0] },
+    { id: 'emocional', name: 'Emocional (VI – iv – i – v)', degs: [5, 3, 0, 4] },
+    { id: 'ascendente', name: 'Ascendente (i – iv – VI – VII)', degs: [0, 3, 5, 6] },
+    { id: 'tensa', name: 'Tensa (i – i – VI – v)', degs: [0, 0, 5, 4] },
+  ];
 
   function mulberry32(seed) {
     let a = seed >>> 0;
@@ -43,8 +50,8 @@
   }
 
   function pick(rnd, arr) { return arr[Math.floor(rnd() * arr.length)]; }
+  function clamp(n, lo, hi) { return Math.max(lo, Math.min(hi, n)); }
 
-  // MIDI de un grado del modo (puede pasar de 7)
   function midiOfDegree(rootPc, scaleSteps, degree) {
     const oct = Math.floor(degree / 7);
     const idx = ((degree % 7) + 7) % 7;
@@ -61,135 +68,17 @@
     return [progDegree, progDegree + 2, progDegree + 4];
   }
 
-  // ---- Construcción del motivo rítmico/melódico (1 compás, 16 pasos) ----
-  function buildMotif(style, density, rnd) {
-    const slots = new Array(STEPS_PER_BAR).fill(null);
-    const on = (i, entry) => { slots[i] = entry; };
-
-    if (style === 'uplifting-arp') {
-      for (let i = 0; i < STEPS_PER_BAR; i++) {
-        const octJump = i % 8 === 0 && rnd() < 0.5 ? 1 : 0;
-        on(i, { tone: i % 3, oct: octJump, vel: i % 4 === 0 ? 1.0 : 0.72 });
-      }
-    } else if (style === 'pluck-melody') {
-      const strong = [0, 2, 4, 6, 8, 10, 12, 14];
-      const syncop = [3, 7, 11, 15];
-      let last = 0;
-      for (const i of strong) {
-        if (rnd() > density) continue;
-        const step = rnd() < 0.15 ? i + 1 : i; // anticipación ocasional
-        if (step > 15) continue;
-        const tone = (last + (rnd() < 0.5 ? 1 : 2) + 3) % 3;
-        last = tone;
-        on(step, { tone, oct: rnd() < 0.12 ? 1 : 0, vel: i % 4 === 0 ? 1.0 : 0.8 });
-      }
-      for (const i of syncop) {
-        if (rnd() < 0.25 * density) on(i, { tone: Math.floor(rnd() * 3), oct: 0, vel: 0.6 });
-      }
-    } else { // big-room
-      on(0, { tone: 0, oct: 0, vel: 1.0 });
-      on(6, { tone: pick(rnd, [1, 2]), oct: 0, vel: 0.8 });
-      on(10, { tone: pick(rnd, [0, 2]), oct: 0, vel: 0.8 });
-      if (rnd() < 0.5 * density) on(14, { tone: 0, oct: 1, vel: 0.7 });
-      if (rnd() < 0.5 * density) on(15, { tone: 1, oct: 1, vel: 0.75 });
-      if (rnd() < density) on(8, { tone: 2, oct: 0, vel: 0.85 });
-    }
-    return slots;
-  }
-
-  // ---- Generador principal ----
-  // opts: { rootPc, scale, bpm, bars, style, density, octave, seed, includeChords }
-  function generate(opts) {
-    const o = Object.assign({
-      rootPc: 9, scale: 'minor', bpm: 138, bars: 8,
-      style: 'uplifting-arp', density: 0.7, octave: 0,
-      seed: 1, includeChords: true,
-    }, opts);
-
-    const rnd = mulberry32(o.seed);
-    const scale = SCALES[o.scale] || SCALES.minor;
-    const steps = scale.steps;
-    const prog = pick(rnd, PROGRESSIONS);
-    const bars = Math.max(1, Math.min(32, o.bars | 0));
-    const low = 12 * (5 + o.octave);
-    const high = 12 * (6 + o.octave) + 11;
-
-    const motif = buildMotif(o.style, o.density, rnd);
-
-    const notes = [];
-    const chords = [];
-
-    for (let bar = 0; bar < bars; bar++) {
-      const progDeg = prog[bar % prog.length];
-      const cDegrees = chordDegrees(progDeg);
-      const chordRootMidi = midiOfDegree(o.rootPc, steps, cDegrees[0]);
-
-      if (o.includeChords) {
-        const barStart = bar * STEPS_PER_BAR;
-        for (const deg of cDegrees) {
-          chords.push({
-            start: barStart,
-            dur: STEPS_PER_BAR,
-            midi: fitRange(midiOfDegree(o.rootPc, steps, deg) - 12, 36, 59),
-            vel: 70,
-          });
-        }
-        chords.push({
-          start: barStart,
-          dur: STEPS_PER_BAR,
-          midi: fitRange(chordRootMidi - 24, 24, 47),
-          vel: 80,
-        });
-      }
-
-      for (let step = 0; step < STEPS_PER_BAR; step++) {
-        const m = motif[step];
-        if (!m) continue;
-
-        // variación por compás: pequeña probabilidad de mover el tono
-        let tone = m.tone;
-        if (rnd() < 0.12) tone = (tone + 1 + Math.floor(rnd() * 2)) % 3;
-
-        let deg = cDegrees[tone] + m.oct * 7;
-        // nota de paso ocasional en compases pares
-        if (o.style !== 'uplifting-arp' && bar % 2 === 1 && rnd() < 0.15) deg += 1;
-
-        let midi = midiOfDegree(o.rootPc, steps, deg);
-        midi = fitRange(midi, low, high);
-
-        notes.push({
-          start: bar * STEPS_PER_BAR + step,
-          dur: o.style === 'uplifting-arp' ? 1 : (m.oct === 1 && step >= 14 ? 2 : 2),
-          midi,
-          vel: Math.min(127, Math.round(96 * m.vel + 12)),
-        });
+  // Grado de acorde más cercano (en cualquier octava) a un grado dado
+  function nearestChordDegree(deg, chDegs) {
+    let best = null, bestDist = Infinity;
+    for (const c of chDegs) {
+      for (let oct = -2; oct <= 2; oct++) {
+        const cand = c + 7 * oct;
+        const d = Math.abs(deg - cand);
+        if (d < bestDist) { bestDist = d; best = cand; }
       }
     }
-
-    // cierre: nota larga de la tónica al final
-    const lastBarStart = (bars - 1) * STEPS_PER_BAR;
-    notes.push({
-      start: lastBarStart + 12,
-      dur: 4,
-      midi: fitRange(midiOfDegree(o.rootPc, steps, 0) + 12 * o.octave, low, high),
-      vel: 100,
-    });
-
-    const totalSteps = bars * STEPS_PER_BAR;
-    return {
-      notes,
-      chords: o.includeChords ? chords : [],
-      meta: {
-        bpm: o.bpm,
-        key: NOTE_NAMES[o.rootPc] + ' ' + scale.name,
-        progression: prog.map((d) => roman(d, o.scale)),
-        bars,
-        style: o.style,
-        totalSteps,
-        ppq: PPQ,
-        ticksPerStep: TICKS_PER_STEP,
-      },
-    };
+    return best;
   }
 
   function roman(deg, scaleKey) {
@@ -197,10 +86,268 @@
     const third = (midiOfDegree(0, steps, deg + 2) - midiOfDegree(0, steps, deg)) % 12;
     const fifth = (midiOfDegree(0, steps, deg + 4) - midiOfDegree(0, steps, deg)) % 12;
     const map = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII'];
-    let r = map[((deg % 7) + 7) % 7];
+    const r = map[((deg % 7) + 7) % 7];
     if (third === 3 && fifth === 6) return r.toLowerCase() + '°';
     if (third === 3) return r.toLowerCase();
     return r;
+  }
+
+  // ---- Forma de la pieza: roles de frase (A, Avar, B, ares) ----
+  function phraseRoles(nPhrases) {
+    if (nPhrases <= 1) return ['A'];
+    if (nPhrases === 2) return ['A', 'Avar'];
+    const roles = [];
+    for (let i = 0; i < nPhrases; i++) roles.push(['A', 'Avar', 'B', 'ares'][i % 4]);
+    if (roles[nPhrases - 1] !== 'ares') {
+      roles[nPhrases - 1] = 'ares';
+      if (roles[nPhrases - 2] === 'ares') roles[nPhrases - 2] = 'Avar';
+    }
+    return roles;
+  }
+
+  // ---- Ritmos: lista de onsets {step, len, vel} dentro de una frase de 32 pasos ----
+  const PLUCK_POOLS = {
+    dense: [
+      [0, 2, 4, 6, 8, 10, 12, 14],
+      [0, 2, 3, 6, 8, 10, 12, 14],
+      [0, 2, 4, 6, 8, 11, 12, 14],
+    ],
+    mid: [
+      [0, 4, 6, 8, 12, 14],
+      [0, 2, 4, 8, 10, 12],
+      [0, 4, 8, 10, 12, 14],
+    ],
+    sparse: [
+      [0, 4, 8, 12],
+      [0, 6, 8, 14],
+      [0, 4, 10, 12],
+    ],
+  };
+
+  function buildRhythm(style, density, rnd, role, variantIdx) {
+    const onsets = [];
+
+    if (style === 'uplifting-arp') {
+      for (let s = 0; s < STEPS_PER_PHRASE; s++) {
+        onsets.push({ step: s, len: 1, vel: s % 4 === 0 ? 1.0 : 0.72 });
+      }
+    } else if (style === 'gate') {
+      const pairs = variantIdx % 2 === 0
+        ? [2, 3, 6, 7, 10, 11, 14, 15]
+        : [0, 1, 4, 5, 8, 9, 12, 13, 14, 15];
+      for (const s of pairs) {
+        onsets.push({ step: s, len: 2, vel: s % 4 === 0 ? 0.95 : 0.78 });
+      }
+    } else if (style === 'big-room') {
+      const base = [0, 6, 10];
+      if (density > 0.45) base.push(8);
+      if (density > 0.7) base.push(14, 15);
+      for (const s of base) {
+        onsets.push({ step: s, len: s >= 14 ? 2 : 2, vel: s === 0 ? 1.0 : 0.8 });
+      }
+      for (let bar = 0; bar < 2; bar++) {
+        const off = bar * 16;
+        onsets.push({ step: off + 12, len: 4, vel: 0.85 });
+      }
+    } else {
+      // pluck-melody y sustained-lead: rejilla por compás según densidad
+      const tier = density > 0.66 ? 'dense' : (density > 0.4 ? 'mid' : 'sparse');
+      for (let bar = 0; bar < 2; bar++) {
+        const pool = PLUCK_POOLS[tier];
+        const set = pool[(variantIdx + bar) % pool.length];
+        for (const s of set) {
+          let len = 2;
+          if (style === 'sustained-lead') {
+            len = s === 0 ? 8 : (s >= 12 ? 4 : 4);
+            if (role === 'ares' && bar === 1 && s === set[set.length - 1]) len = 8;
+          }
+          onsets.push({ step: bar * 16 + s, len, vel: s % 4 === 0 ? 1.0 : 0.82 });
+        }
+      }
+      if (role === 'ares') {
+        const last = onsets[onsets.length - 1];
+        last.len = style === 'sustained-lead' ? 12 : 4;
+        last.vel = 1.0;
+      }
+    }
+    return onsets;
+  }
+
+  // ---- Generador principal ----
+  // opts: { rootPc, scale, bpm, bars, style, density, octave, seed,
+  //         includeChords, progressionId, progression (array custom de 4 grados) }
+  function generate(opts) {
+    const o = Object.assign({
+      rootPc: 9, scale: 'minor', bpm: 138, bars: 8,
+      style: 'pluck-melody', density: 0.7, octave: 0,
+      seed: 1, includeChords: true, progressionId: 'auto', progression: null,
+    }, opts);
+
+    const rnd = mulberry32(o.seed);
+    const scale = SCALES[o.scale] || SCALES.minor;
+    const steps = scale.steps;
+
+    let prog;
+    if (Array.isArray(o.progression) && o.progression.length === 4) {
+      prog = o.progression.map((d) => clamp(d | 0, 0, 6));
+    } else if (o.progressionId && o.progressionId !== 'auto') {
+      const found = PROGRESSIONS.find((p) => p.id === o.progressionId);
+      prog = (found && found.degs) ? found.degs.slice() : null;
+    }
+    if (!prog) {
+      prog = pick(rnd, PROGRESSIONS.filter((p) => p.degs).map((p) => p.degs)).slice();
+    }
+
+    const bars = clamp(o.bars | 0, 1, 32);
+    const nPhrases = Math.max(1, Math.round((bars * STEPS_PER_BAR) / STEPS_PER_PHRASE));
+    const roles = phraseRoles(nPhrases);
+    const low = 12 * (5 + o.octave);
+    const high = 12 * (6 + o.octave) + 11;
+
+    const notes = [];
+    const chords = [];
+
+    // Estado del contorno melódico (grados de la escala)
+    let walk = 7 + Math.floor(rnd() * 3);
+    let leapPending = 0;
+    let phraseCache = null; // grados de la frase A, para Avar y ares
+
+    for (let p = 0; p < nPhrases; p++) {
+      const role = roles[p];
+      const baseStep = p * STEPS_PER_PHRASE;
+      const variantIdx = (role === 'B') ? p + 1 : p;
+      const rhythm = buildRhythm(o.style, o.density, rnd, role, variantIdx);
+
+      const useArpPattern = o.style === 'uplifting-arp' || o.style === 'gate';
+      let arpTones = null;
+      if (useArpPattern) {
+        arpTones = [0, 1, 2].sort(() => rnd() - 0.5);
+        if (role === 'B') arpTones.reverse();
+      }
+
+      const onsetsDeg = [];
+
+      for (const on of rhythm) {
+        const globalStep = baseStep + on.step;
+        const bar = Math.floor(globalStep / STEPS_PER_BAR);
+        const chordDeg = prog[bar % prog.length];
+        const chDegs = chordDegrees(chordDeg);
+        const strong = (on.step % 4) === 0;
+
+        let deg;
+
+        if (useArpPattern) {
+          const idx = arpTones[(on.step + p) % arpTones.length];
+          deg = chDegs[idx] + (Math.floor(on.step / 8) === 1 ? 7 : 0);
+        } else {
+          if (role === 'Avar' && phraseCache) {
+            deg = phraseCache[onsetsDeg.length] + (rnd() < 0.35 ? pick(rnd, [1, -1]) : 0);
+          } else if ((role === 'ares') && phraseCache) {
+            deg = phraseCache[onsetsDeg.length];
+          } else {
+            let move;
+            if (leapPending) {
+              move = leapPending; leapPending = 0;
+            } else {
+              const r = rnd();
+              if (r < 0.1) {
+                const dir = rnd() < 0.5 ? 1 : -1;
+                move = dir * (3 + Math.floor(rnd() * 3));
+                leapPending = -dir;
+              } else {
+                move = pick(rnd, [1, 1, -1, -1, 0, 2, -2]);
+              }
+            }
+            if (role === 'B') walk += 0; // el contraste B lo aporta la variación del ritmo
+            walk += move;
+            deg = walk;
+          }
+
+          if (strong) deg = nearestChordDegree(deg, chDegs);
+          walk = deg;
+
+          // resolución final: última nota de la frase de cierre → tónica/acorde
+          if (role === 'ares' && on === rhythm[rhythm.length - 1]) {
+            deg = chDegs[0];
+          }
+        }
+
+        onsetsDeg.push(deg);
+
+        let midi = midiOfDegree(o.rootPc, steps, deg);
+        midi = fitRange(midi, low, high);
+
+        // arco de tensión a lo largo de la sección de 8 compases
+        const sectionProgress = (globalStep % 128) / 128;
+        let vel = 84 + Math.round(18 * Math.sin(Math.PI * sectionProgress));
+        if (strong) vel += 8;
+        if (role === 'ares' && on === rhythm[rhythm.length - 1]) vel = 106;
+
+        notes.push({
+          start: globalStep,
+          dur: on.len,
+          midi,
+          vel: clamp(vel + Math.round(o.density * 6), 40, 127),
+        });
+      }
+
+      if (role === 'A') phraseCache = onsetsDeg.slice();
+
+      // acordes: tríada + bajo por compás
+      if (o.includeChords) {
+        for (let b = 0; b < 2; b++) {
+          const bar = p * 2 + b;
+          if (bar >= bars) break;
+          const chordDeg = prog[bar % prog.length];
+          const barStart = bar * STEPS_PER_BAR;
+          for (const d of chordDegrees(chordDeg)) {
+            chords.push({
+              start: barStart,
+              dur: STEPS_PER_BAR,
+              midi: fitRange(midiOfDegree(o.rootPc, steps, d) - 12, 36, 59),
+              vel: 70,
+            });
+          }
+          chords.push({
+            start: barStart,
+            dur: STEPS_PER_BAR,
+            midi: fitRange(midiOfDegree(o.rootPc, steps, chordDeg) - 24, 24, 47),
+            vel: 80,
+          });
+        }
+      }
+    }
+
+    // cierre: nota larga de la tónica en el último compás
+    const lastBarStart = (bars - 1) * STEPS_PER_BAR;
+    notes.push({
+      start: lastBarStart + 12,
+      dur: 4,
+      midi: fitRange(midiOfDegree(o.rootPc, steps, 0) + 12 * o.octave, low, high),
+      vel: 108,
+    });
+
+    notes.sort((a, b) => a.start - b.start || a.midi - b.midi);
+
+    return {
+      notes,
+      chords: o.includeChords ? chords : [],
+      meta: {
+        bpm: o.bpm,
+        key: NOTE_NAMES[o.rootPc] + ' ' + scale.name,
+        rootPc: o.rootPc,
+        scale: o.scale,
+        scaleSteps: steps,
+        progression: prog.map((d) => roman(d, o.scale)),
+        progressionDegs: prog,
+        form: roles.join(' – '),
+        bars,
+        style: o.style,
+        totalSteps: bars * STEPS_PER_BAR,
+        ppq: PPQ,
+        ticksPerStep: TICKS_PER_STEP,
+      },
+    };
   }
 
   // ---- Escritura MIDI (formato 1: pista de tempo + pistas de notas) ----
@@ -213,6 +360,7 @@
   function str4(s) { return s.split('').map((c) => c.charCodeAt(0)); }
   function u32(n) { return [(n >>> 24) & 255, (n >>> 16) & 255, (n >>> 8) & 255, n & 255]; }
   function u16(n) { return [(n >> 8) & 255, n & 255]; }
+  function vlqStr(s) { const b = s.split('').map((c) => c.charCodeAt(0)); return [b.length, ...b]; }
 
   function trackChunk(events) {
     const bytes = [];
@@ -225,7 +373,7 @@
     const evs = [];
     for (const n of notes) {
       const start = Math.round(n.start * ticksPerStep);
-      const end = Math.round((n.start + n.dur) * ticksPerStep) - 1;
+      const end = Math.max(start + 1, Math.round((n.start + n.dur) * ticksPerStep) - 1);
       const vel = Math.max(1, Math.min(127, n.vel | 0));
       evs.push({ tick: start, order: 1, data: [0x90, n.midi & 127, vel] });
       evs.push({ tick: end, order: 0, data: [0x80, n.midi & 127, 0x40] });
@@ -248,21 +396,17 @@
       { delta: 0, data: [0xff, 0x58, 0x04, 4, 2, 24, 8] },
     ]);
 
-    function vlqStr(s) { const b = s.split('').map((c) => c.charCodeAt(0)); return [b.length, ...b]; }
-
     const tracks = [tempoTrack];
-    const lead = notesToEvents(song.notes, tps);
-    tracks.push(trackChunk([{ delta: 0, data: [0xff, 0x03, ...vlqStr('Lead')] }, ...lead]));
+    tracks.push(trackChunk([{ delta: 0, data: [0xff, 0x03, ...vlqStr('Lead')] }, ...notesToEvents(song.notes, tps)]));
     if (song.chords.length) {
-      const pad = notesToEvents(song.chords, tps);
-      tracks.push(trackChunk([{ delta: 0, data: [0xff, 0x03, ...vlqStr('Chords')] }, ...pad]));
+      tracks.push(trackChunk([{ delta: 0, data: [0xff, 0x03, ...vlqStr('Chords')] }, ...notesToEvents(song.chords, tps)]));
     }
 
     const header = [...str4('MThd'), ...u32(6), ...u16(1), ...u16(tracks.length), ...u16(PPQ)];
     return new Uint8Array([...header, ...tracks.flat()]);
   }
 
-  const api = { generate, buildMidiFile, SCALES, STYLES, NOTE_NAMES, PPQ };
+  const api = { generate, buildMidiFile, SCALES, STYLES, PROGRESSIONS, NOTE_NAMES, PPQ, STEPS_PER_BAR };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.TranceEngine = api;
 })(typeof self !== 'undefined' ? self : this);

@@ -6,29 +6,64 @@ function check(name, cond) {
   if (!cond) { failures++; console.error('FAIL:', name); }
 }
 
-// 1. Generación con distintas configuraciones
+// 1. Generación con todos los estilos y configuraciones
 const configs = [
   { rootPc: 9, scale: 'minor', style: 'uplifting-arp', bars: 8, seed: 1234 },
   { rootPc: 4, scale: 'harmonicMinor', style: 'pluck-melody', bars: 16, seed: 42, octave: 1 },
   { rootPc: 0, scale: 'phrygian', style: 'big-room', bars: 4, seed: 777, density: 0.4 },
-  { rootPc: 2, scale: 'major', style: 'pluck-melody', bars: 8, seed: 999, includeChords: false },
+  { rootPc: 2, scale: 'major', style: 'sustained-lead', bars: 8, seed: 999, includeChords: false },
+  { rootPc: 7, scale: 'dorian', style: 'gate', bars: 16, seed: 55, density: 0.9 },
+  { rootPc: 9, scale: 'minor', style: 'pluck-melody', bars: 4, seed: 3 },
 ];
 for (const c of configs) {
   const song = E.generate(c);
   check(`notas generadas (${c.style})`, song.notes.length > 0);
-  check('rango MIDI válido', song.notes.every(n => n.midi >= 21 && n.midi <= 108));
-  check('velocidad válida', song.notes.every(n => n.vel >= 1 && n.vel <= 127));
-  check('duración positiva', song.notes.every(n => n.dur > 0));
-  check('dentro del compás', song.notes.every(n => n.start < song.meta.totalSteps));
-  if (c.includeChords !== false) check('acordes generados', song.chords.length > 0);
+  check(`rango MIDI válido (${c.style})`, song.notes.every(n => n.midi >= 21 && n.midi <= 108));
+  check(`velocidad válida (${c.style})`, song.notes.every(n => n.vel >= 1 && n.vel <= 127));
+  check(`duración positiva (${c.style})`, song.notes.every(n => n.dur > 0));
+  check(`dentro del compás (${c.style})`, song.notes.every(n => n.start < song.meta.totalSteps));
+  check(`nota final de cierre (${c.style})`, song.notes.some(n => n.vel === 108));
+  if (c.includeChords !== false) check(`acordes generados (${c.style})`, song.chords.length > 0);
 }
 
-// 2. Determinismo con la misma semilla
+// 2. Estructura musical: forma de frase y resolución
+const structured = E.generate({ seed: 1234, bars: 8 });
+check('forma A–Avar–B–ares en 8 compases', structured.meta.form === 'A – Avar – B – ares');
+const fourBars = E.generate({ seed: 1234, bars: 4 });
+check('forma en 4 compases', fourBars.meta.form === 'A – Avar');
+
+// 3. Progresión personalizada
+const custom = E.generate({ seed: 42, progression: [0, 0, 5, 4] });
+check('progresión personalizada respetada',
+  JSON.stringify(custom.meta.progressionDegs) === JSON.stringify([0, 0, 5, 4]));
+const byId = E.generate({ seed: 42, progressionId: 'clasica' });
+check('progresión por plantilla', JSON.stringify(byId.meta.progressionDegs) === JSON.stringify([0, 5, 2, 6]));
+
+// 4. Determinismo con la misma semilla
 const a = E.generate({ seed: 555 });
 const b = E.generate({ seed: 555 });
 check('determinista', JSON.stringify(a) === JSON.stringify(b));
 
-// 3. Estructura del archivo MIDI
+// 5. Toda nota en tiempo fuerte es nota de acorde (calidad musical)
+const scaleSteps = E.SCALES.minor.steps;
+function midiPc(m) { return ((m - 9) % 12 + 12) % 12; }
+const prog = structured.meta.progressionDegs;
+let strongOnChord = true;
+for (const n of structured.notes) {
+  const bar = Math.floor(n.start / 16);
+  const step = n.start % 16;
+  if (step % 4 === 0 && n.start < (structured.meta.bars - 1) * 16) {
+    const d = prog[bar % 4];
+    const chordPcs = [0, 2, 4].map((off) => {
+      const dd = d + off;
+      return (scaleSteps[dd % 7] + 12 * Math.floor(dd / 7)) % 12;
+    });
+    if (!chordPcs.includes(midiPc(n.midi))) strongOnChord = false;
+  }
+}
+check('tiempos fuertes sobre notas del acorde', strongOnChord);
+
+// 6. Estructura del archivo MIDI
 const song = E.generate({ seed: 1234 });
 const bytes = E.buildMidiFile(song);
 const buf = Buffer.from(bytes);
@@ -37,7 +72,7 @@ check('longitud cabecera 6', buf.readUInt32BE(4) === 6);
 check('formato 1', buf.readUInt16BE(8) === 1);
 check('PPQ 480', buf.readUInt16BE(12) === 480);
 
-// 4. Parseo completo de chunks y eventos
+// 7. Parseo completo de chunks y eventos
 let pos = 14, tracks = 0, noteOns = 0, noteOffs = 0, tempoFound = false;
 const nTracks = buf.readUInt16BE(10);
 while (pos < buf.length && tracks < nTracks) {
@@ -49,14 +84,14 @@ while (pos < buf.length && tracks < nTracks) {
   let tick = 0;
   let running = null;
   while (p < end) {
-    let delta = 0, b;
-    do { b = buf[p++]; delta = (delta << 7) | (b & 0x7f); } while (b & 0x80);
+    let delta = 0, bb;
+    do { bb = buf[p++]; delta = (delta << 7) | (bb & 0x7f); } while (bb & 0x80);
     tick += delta;
     let status = buf[p];
     if (status < 0x80) { status = running; } else { p++; running = status; }
     if (status === 0xff) {
       const type = buf[p]; p++;
-      let mlen = 0; do { b = buf[p++]; mlen = (mlen << 7) | (b & 0x7f); } while (b & 0x80);
+      let mlen = 0; do { bb = buf[p++]; mlen = (mlen << 7) | (bb & 0x7f); } while (bb & 0x80);
       if (type === 0x51) {
         tempoFound = true;
         const us = (buf[p] << 16) | (buf[p + 1] << 8) | buf[p + 2];
@@ -80,8 +115,8 @@ check('note-ons = notas', noteOns === expectedNotes);
 check('note-offs = note-ons', noteOffs === noteOns);
 check('evento de tempo presente', tempoFound);
 
-// 5. Guardar ejemplo
+// 8. Guardar ejemplo
 fs.writeFileSync('ejemplo.mid', buf);
 
 if (failures) { console.error(`\n${failures} test(s) fallaron`); process.exit(1); }
-console.log(`OK — ${configs.length} configs, ${song.notes.length} notas lead + ${song.chords.length} eventos de acordes, MIDI ${buf.length} bytes, ${nTracks} pistas`);
+console.log(`OK — ${configs.length} configs (${Object.keys(E.STYLES).length} estilos), ${song.notes.length} notas lead + ${song.chords.length} eventos de acordes, MIDI ${buf.length} bytes, ${nTracks} pistas`);
