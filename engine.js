@@ -18,6 +18,17 @@
     phrygian: { name: 'Frigio', steps: [0, 1, 3, 5, 7, 8, 10] },
     dorian: { name: 'Dórico', steps: [0, 2, 3, 5, 7, 9, 10] },
     major: { name: 'Mayor', steps: [0, 2, 4, 5, 7, 9, 11] },
+    hijaz: { name: 'Hijaz (árabe)', steps: [0, 1, 4, 5, 7, 8, 10] },
+    hijazkar: { name: 'Hijazkar (árabe)', steps: [0, 1, 4, 5, 7, 8, 11] },
+    nawaAthar: { name: 'Nawa Athar (árabe)', steps: [0, 2, 3, 6, 7, 8, 11] },
+  };
+
+  const RHYTHMS = {
+    auto: 'Auto',
+    eighths: 'Corcheas',
+    sixteenths: 'Semicorcheas',
+    syncopa: 'Síncopa',
+    offbeat: 'Contratiempo',
   };
 
   const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
@@ -30,6 +41,8 @@
     'big-room': 'Big room',
     'psytrance': 'Psytrance',
     'progressive': 'Progressive',
+    'scale-run': 'Escala corrida (nota por nota)',
+    'scale-arp': 'Arpegio de escala',
   };
 
   const PROGRESSIONS = [
@@ -126,7 +139,7 @@
     ],
   };
 
-  function buildRhythm(style, density, rnd, role, variantIdx) {
+  function buildRhythm(style, density, rnd, role, variantIdx, rhythmOpt) {
     const onsets = [];
 
     if (style === 'uplifting-arp') {
@@ -136,6 +149,10 @@
     } else if (style === 'psytrance') {
       for (let s = 0; s < STEPS_PER_PHRASE; s++) {
         onsets.push({ step: s, len: 1, vel: s % 2 === 1 ? 0.95 : 0.7 });
+      }
+    } else if (style === 'scale-run' || style === 'scale-arp') {
+      for (let s = 0; s < STEPS_PER_PHRASE; s++) {
+        onsets.push({ step: s, len: 1, vel: s % 8 === 0 ? 1.0 : (s % 4 === 0 ? 0.85 : 0.7) });
       }
     } else if (style === 'gate') {
       const pairs = variantIdx % 2 === 0
@@ -156,11 +173,23 @@
         onsets.push({ step: off + 12, len: 4, vel: 0.85 });
       }
     } else {
-      // pluck-melody y sustained-lead: rejilla por compás según densidad
-      const tier = density > 0.66 ? 'dense' : (density > 0.4 ? 'mid' : 'sparse');
-      for (let bar = 0; bar < 2; bar++) {
+      // pluck-melody, sustained-lead y progressive: rejilla por compás
+      const RHYTHM_SETS = {
+        eighths: [[0, 2, 4, 6, 8, 10, 12, 14], [0, 2, 4, 6, 8, 10, 12, 14]],
+        sixteenths: [Array.from({ length: 16 }, (_, i) => i), Array.from({ length: 16 }, (_, i) => i)],
+        syncopa: [[0, 3, 6, 8, 11, 14], [0, 3, 6, 8, 11, 14]],
+        offbeat: [[2, 6, 10, 14], [2, 6, 10, 14]],
+      };
+      let barSets;
+      if (rhythmOpt && RHYTHM_SETS[rhythmOpt]) {
+        barSets = RHYTHM_SETS[rhythmOpt];
+      } else {
+        const tier = density > 0.66 ? 'dense' : (density > 0.4 ? 'mid' : 'sparse');
         const pool = PLUCK_POOLS[tier];
-        const set = pool[(variantIdx + bar) % pool.length];
+        barSets = [pool[variantIdx % pool.length], pool[(variantIdx + 1) % pool.length]];
+      }
+      for (let bar = 0; bar < 2; bar++) {
+        const set = barSets[bar];
         for (const s of set) {
           let len = 2;
           if (style === 'sustained-lead') {
@@ -187,6 +216,7 @@
       rootPc: 9, scale: 'minor', bpm: 138, bars: 8,
       style: 'pluck-melody', density: 0.7, octave: 0,
       seed: 1, includeChords: true, progressionId: 'auto', progression: null,
+      rhythm: 'auto',
     }, opts);
 
     const rnd = mulberry32(o.seed);
@@ -222,7 +252,7 @@
       const role = roles[p];
       const baseStep = p * STEPS_PER_PHRASE;
       const variantIdx = (role === 'B') ? p + 1 : p;
-      const rhythm = buildRhythm(o.style, o.density, rnd, role, variantIdx);
+      const rhythm = buildRhythm(o.style, o.density, rnd, role, variantIdx, o.rhythm);
 
       const useArpPattern = o.style === 'uplifting-arp' || o.style === 'gate' || o.style === 'psytrance';
       let arpTones = null;
@@ -242,7 +272,22 @@
 
         let deg;
 
-        if (useArpPattern) {
+        if (o.style === 'scale-run') {
+          const dir = (bar % 2 === 0) ? 1 : -1;
+          const span = 13;
+          const idx = Math.round(((on.step % 16) * span) / 15);
+          const within = dir > 0 ? idx : span - idx;
+          const anchor = (on.step % 16 === 0) ? chDegs[0] : nearestChordDegree(walk, chDegs);
+          deg = anchor + within - 6;
+          walk = deg;
+          if (strong) deg = nearestChordDegree(deg, chDegs);
+        } else if (o.style === 'scale-arp') {
+          const seq = [0, 1, 2, 3, 2, 1];
+          const i = seq[(on.step + p) % seq.length];
+          deg = (i < 3) ? chDegs[i] : chDegs[0] + 7;
+          if (strong) deg = nearestChordDegree(deg, chDegs);
+          walk = deg;
+        } else if (useArpPattern) {
           const idx = arpTones[(on.step + p) % arpTones.length];
           deg = chDegs[idx] + (Math.floor(on.step / 8) === 1 ? 7 : 0);
         } else {
@@ -347,6 +392,7 @@
         scaleSteps: steps,
         progression: prog.map((d) => roman(d, o.scale)),
         progressionDegs: prog,
+        rhythm: o.rhythm,
         form: roles.join(' – '),
         bars,
         style: o.style,
@@ -526,7 +572,7 @@
     return new Uint8Array([...header, ...tracks.flat()]);
   }
 
-  const api = { generate, generateArrangement, buildMidiFile, SCALES, STYLES, PROGRESSIONS, NOTE_NAMES, PPQ, STEPS_PER_BAR };
+  const api = { generate, generateArrangement, buildMidiFile, SCALES, STYLES, RHYTHMS, PROGRESSIONS, NOTE_NAMES, PPQ, STEPS_PER_BAR };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.TranceEngine = api;
 })(typeof self !== 'undefined' ? self : this);

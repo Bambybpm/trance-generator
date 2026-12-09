@@ -20,7 +20,13 @@ Las melodías **no son aleatorias**: se construyen con estructura musical real:
 - La **semilla** hace cada melodía reproducible: la misma semilla produce siempre la misma melodía
 
 ### Estilos
-Uplifting arpegio · Pluck melódico · Lead sostenido · Trance gate · Big room · Psytrance · Progressive
+Uplifting arpegio · Pluck melódico · Lead sostenido · Trance gate · Big room · Psytrance · Progressive · **Escala corrida (nota por nota)** · **Arpegio de escala**
+
+### Ritmos predefinidos
+Además del modo Auto: Corcheas · Semicorcheas · Síncopa · Contratiempo — forzan la rejilla rítmica de los estilos de frase
+
+### Presets incluidos
+8 combinaciones afinadas listas para usar: Uplifting clásico 138, Psytrance Hijaz 145, Escala corrida, Arpegio de escala, Progressive hipnótico, Lead sostenido emotivo, Canción uplifting completa y Gate psicodélico Hijazkar
 
 ### Modo canción (40 compases)
 Selecciona **Canción (40)** en compases y el motor construye una estructura completa:
@@ -28,7 +34,7 @@ Selecciona **Canción (40)** en compases y el motor construye una estructura com
 densidad e intensidad por sección — lista para producir encima.
 
 ### Escalas
-Menor natural · Menor armónica · Frigio · Dórico · Mayor
+Menor natural · Menor armónica · Frigio · Dórico · Mayor · **Hijaz (árabe)** · **Hijazkar (árabe)** · **Nawa Athar (árabe)**
 
 ## Funciones
 
@@ -40,6 +46,7 @@ Menor natural · Menor armónica · Frigio · Dórico · Mayor
 | Acordes | Pista de pad + bajo siguiendo la progresión (activable) |
 | Stems separados | Exporta solo el lead o solo los acordes, cada uno en su `.mid` |
 | Variaciones | 4 MIDI de golpe: original, aguda, suave y gate — misma melodía, distintos papeles (lead, respuesta...) |
+| Exportar lote | Genera y descarga 5, 10 o 20 melodías distintas de una vez con tu configuración actual |
 | Controles | Tonalidad, escala, estilo, compases (4/8/16), octava, BPM 120–150, densidad, semilla |
 
 ## Plugin para Logic Pro (Scripter)
