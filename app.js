@@ -18,7 +18,8 @@
   E.NOTE_NAMES.forEach((n, i) => {
     const o = document.createElement('option');
     o.value = i; o.textContent = n;
-    rootSel.appendChild(o);
+    if (i === 9) o.selected = true;
+    $('root').appendChild(o);
   });
   Object.entries(E.SCALES).forEach(([k, v], i) => {
     const o = document.createElement('option');
@@ -36,6 +37,9 @@
     o.value = p.id; o.textContent = p.name;
     $('progPreset').appendChild(o);
   });
+  const customOpt = document.createElement('option');
+  customOpt.value = 'custom'; customOpt.textContent = 'Personalizada';
+  $('progPreset').appendChild(customOpt);
   const degLabels = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII'];
   degLabels.forEach((l, d) => {
     document.querySelectorAll('.progDeg').forEach((sel) => {
@@ -44,8 +48,6 @@
       sel.appendChild(o);
     });
   });
-
-  function rootSel() { return $('root'); }
 
   // ---------- Config <-> controles / URL ----------
   function opts() {
@@ -135,7 +137,7 @@
 
   // ---------- Editor de acordes ----------
   function syncChordCells() {
-    const degs = currentProgDegs();
+    const degs = currentProgDegs() || (song ? song.meta.progressionDegs : [0, 5, 2, 6]);
     document.querySelectorAll('.progDeg').forEach((sel, i) => {
       sel.value = degs[i];
     });
@@ -176,6 +178,7 @@
       `<b>${m.key}</b> · progresión <b>${progTxt}</b> · forma <b>${m.form}</b> · ` +
       `${m.bars} compases · ${song.notes.length} notas · BPM ${m.bpm}`;
     stop();
+    syncChordCells();
     saveLast();
     history.replaceState(null, '', '#' + encodeOpts(opts()));
   }
@@ -251,8 +254,8 @@
       ctx2d.globalAlpha = 1;
     }
     for (const n of song.chords) {
-      ctx.fillStyle = 'rgba(0, 212, 255, 0.3)';
-      ctx.fillRect(px(n.start), py(n.midi) - 4, px(n.dur) - 1, 8);
+      ctx2d.fillStyle = 'rgba(0, 212, 255, 0.3)';
+      ctx2d.fillRect(px(n.start), py(n.midi) - 4, px(n.dur) - 1, 8);
     }
     for (const n of song.notes) {
       const g = ctx2d.createLinearGradient(px(n.start), 0, px(n.start + n.dur), 0);
