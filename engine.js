@@ -28,6 +28,8 @@
     'sustained-lead': 'Lead sostenido',
     'gate': 'Trance gate',
     'big-room': 'Big room',
+    'psytrance': 'Psytrance',
+    'progressive': 'Progressive',
   };
 
   const PROGRESSIONS = [
@@ -131,6 +133,10 @@
       for (let s = 0; s < STEPS_PER_PHRASE; s++) {
         onsets.push({ step: s, len: 1, vel: s % 4 === 0 ? 1.0 : 0.72 });
       }
+    } else if (style === 'psytrance') {
+      for (let s = 0; s < STEPS_PER_PHRASE; s++) {
+        onsets.push({ step: s, len: 1, vel: s % 2 === 1 ? 0.95 : 0.7 });
+      }
     } else if (style === 'gate') {
       const pairs = variantIdx % 2 === 0
         ? [2, 3, 6, 7, 10, 11, 14, 15]
@@ -218,7 +224,7 @@
       const variantIdx = (role === 'B') ? p + 1 : p;
       const rhythm = buildRhythm(o.style, o.density, rnd, role, variantIdx);
 
-      const useArpPattern = o.style === 'uplifting-arp' || o.style === 'gate';
+      const useArpPattern = o.style === 'uplifting-arp' || o.style === 'gate' || o.style === 'psytrance';
       let arpTones = null;
       if (useArpPattern) {
         arpTones = [0, 1, 2].sort(() => rnd() - 0.5);
@@ -250,12 +256,13 @@
               move = leapPending; leapPending = 0;
             } else {
               const r = rnd();
-              if (r < 0.1) {
+              const smooth = o.style === 'progressive';
+              if (!smooth && r < 0.1) {
                 const dir = rnd() < 0.5 ? 1 : -1;
                 move = dir * (3 + Math.floor(rnd() * 3));
                 leapPending = -dir;
               } else {
-                move = pick(rnd, [1, 1, -1, -1, 0, 2, -2]);
+                move = pick(rnd, smooth ? [1, 1, -1, -1, 0, 0] : [1, 1, -1, -1, 0, 2, -2]);
               }
             }
             if (role === 'B') walk += 0; // el contraste B lo aporta la variación del ritmo
@@ -350,6 +357,119 @@
     };
   }
 
+  // ---- Canción completa: intro → build → drop → break → build → drop 2 ----
+  // opts: mismos que generate() (bars se ignora; la estructura es fija de 40 compases)
+  function generateArrangement(opts) {
+    const o = Object.assign({
+      rootPc: 9, scale: 'minor', bpm: 138, style: 'pluck-melody',
+      density: 0.7, octave: 0, seed: 1, includeChords: true,
+      progressionId: 'auto', progression: null,
+    }, opts);
+
+    const rnd = mulberry32(o.seed);
+    let prog;
+    if (Array.isArray(o.progression) && o.progression.length === 4) {
+      prog = o.progression.map((d) => clamp(d | 0, 0, 6));
+    } else if (o.progressionId && o.progressionId !== 'auto') {
+      const found = PROGRESSIONS.find((p) => p.id === o.progressionId);
+      prog = (found && found.degs) ? found.degs.slice() : null;
+    }
+    if (!prog) {
+      prog = pick(rnd, PROGRESSIONS.filter((p) => p.degs).map((p) => p.degs)).slice();
+    }
+
+    const base = generate(Object.assign({}, o, { progression: prog, bars: 16 }));
+    const baseNotes = base.notes.filter((n) => n.vel !== 108); // sin nota de cierre
+    const baseEnd = 16 * STEPS_PER_BAR;
+
+    // secciones: {name, from (compás base), bars, oct (semitonos), filter, velMul, velAdd, velRamp, doubleOct}
+    const strongOnly = (n) => (n.start % 4) === 0;
+    const longNotes = (n) => n.dur >= 4;
+    const sections = [
+      { name: 'Intro', from: 0, bars: 8, oct: -12, filter: strongOnly, velMul: 0.75 },
+      { name: 'Build', from: 8, bars: 4, oct: 12, velRamp: [0.8, 1.1] },
+      { name: 'Drop', from: 0, bars: 8, oct: 0, velAdd: 6 },
+      { name: 'Break', from: 8, bars: 8, oct: -12, filter: longNotes, velMul: 0.8 },
+      { name: 'Build 2', from: 8, bars: 4, oct: 12, velRamp: [0.85, 1.15] },
+      { name: 'Drop 2', from: 0, bars: 8, oct: 0, velAdd: 10, doubleOct: true },
+    ];
+
+    const notes = [];
+    const chords = [];
+    let stepCursor = 0;
+
+    for (const sec of sections) {
+      const secStart = sec.from * STEPS_PER_BAR;
+      const secEnd = secStart + sec.bars * STEPS_PER_BAR;
+
+      for (const n of baseNotes) {
+        if (n.start < secStart || n.start >= secEnd) continue;
+        if (sec.filter && !sec.filter(n)) continue;
+        const rel = n.start - secStart + stepCursor;
+        const posInSection = (n.start - secStart) / (sec.bars * STEPS_PER_BAR);
+        let vel = n.vel;
+        if (sec.velMul) vel *= sec.velMul;
+        if (sec.velAdd) vel += sec.velAdd;
+        if (sec.velRamp) vel *= sec.velRamp[0] + (sec.velRamp[1] - sec.velRamp[0]) * posInSection;
+        vel = clamp(Math.round(vel), 30, 127);
+
+        let midi = clamp(n.midi + sec.oct, 21, 108);
+        notes.push({ start: rel, dur: n.dur, midi, vel });
+        if (sec.doubleOct) {
+          notes.push({ start: rel, dur: n.dur, midi: clamp(midi + 12, 21, 108), vel: clamp(Math.round(vel * 0.7), 30, 127) });
+        }
+      }
+
+      if (o.includeChords) {
+        for (let b = 0; b < sec.bars; b++) {
+          const baseBar = sec.from + b;
+          const chordDeg = base.meta.progressionDegs[baseBar % 4];
+          const barStart = stepCursor + b * STEPS_PER_BAR;
+          const padVel = sec.name === 'Intro' || sec.name === 'Break' ? 55 : (sec.velRamp ? 62 : 72);
+          for (const d of chordDegrees(chordDeg)) {
+            chords.push({
+              start: barStart, dur: STEPS_PER_BAR,
+              midi: fitRange(midiOfDegree(o.rootPc, SCALES[o.scale].steps, d) - 12, 36, 59),
+              vel: padVel,
+            });
+          }
+          chords.push({
+            start: barStart, dur: STEPS_PER_BAR,
+            midi: fitRange(midiOfDegree(o.rootPc, SCALES[o.scale].steps, chordDeg) - 24, 24, 47),
+            vel: padVel + 8,
+          });
+        }
+      }
+
+      stepCursor += sec.bars * STEPS_PER_BAR;
+    }
+
+    notes.sort((a, b) => a.start - b.start || a.midi - b.midi);
+    const totalBars = sections.reduce((s, x) => s + x.bars, 0);
+
+    return {
+      notes,
+      chords: o.includeChords ? chords : [],
+      meta: {
+        bpm: o.bpm,
+        key: NOTE_NAMES[o.rootPc] + ' ' + SCALES[o.scale].name,
+        rootPc: o.rootPc,
+        scale: o.scale,
+        scaleSteps: SCALES[o.scale].steps,
+        progression: base.meta.progression,
+        progressionDegs: prog,
+        form: sections.map((s) => s.name).join(' – '),
+        arrangement: true,
+        sections: sections.map((s) => ({ name: s.name, bars: s.bars })),
+        bars: totalBars,
+        style: o.style,
+        totalSteps: totalBars * STEPS_PER_BAR,
+        ppq: PPQ,
+        ticksPerStep: TICKS_PER_STEP,
+      },
+    };
+  }
+
   // ---- Escritura MIDI (formato 1: pista de tempo + pistas de notas) ----
   function vlq(n) {
     const bytes = [n & 0x7f];
@@ -406,7 +526,7 @@
     return new Uint8Array([...header, ...tracks.flat()]);
   }
 
-  const api = { generate, buildMidiFile, SCALES, STYLES, PROGRESSIONS, NOTE_NAMES, PPQ, STEPS_PER_BAR };
+  const api = { generate, generateArrangement, buildMidiFile, SCALES, STYLES, PROGRESSIONS, NOTE_NAMES, PPQ, STEPS_PER_BAR };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.TranceEngine = api;
 })(typeof self !== 'undefined' ? self : this);

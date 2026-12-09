@@ -14,6 +14,8 @@ const configs = [
   { rootPc: 2, scale: 'major', style: 'sustained-lead', bars: 8, seed: 999, includeChords: false },
   { rootPc: 7, scale: 'dorian', style: 'gate', bars: 16, seed: 55, density: 0.9 },
   { rootPc: 9, scale: 'minor', style: 'pluck-melody', bars: 4, seed: 3 },
+  { rootPc: 5, scale: 'phrygian', style: 'psytrance', bars: 8, seed: 31, density: 0.95 },
+  { rootPc: 0, scale: 'minor', style: 'progressive', bars: 16, seed: 64, density: 0.6 },
 ];
 for (const c of configs) {
   const song = E.generate(c);
@@ -25,6 +27,21 @@ for (const c of configs) {
   check(`nota final de cierre (${c.style})`, song.notes.some(n => n.vel === 108));
   if (c.includeChords !== false) check(`acordes generados (${c.style})`, song.chords.length > 0);
 }
+
+// 1b. Canción completa (arrangement)
+const arr = E.generateArrangement({ seed: 42, style: 'pluck-melody' });
+check('arrangement: 40 compases', arr.meta.bars === 40);
+check('arrangement: secciones correctas', arr.meta.form === 'Intro – Build – Drop – Break – Build 2 – Drop 2');
+check('arrangement: notas en rango', arr.notes.every(n => n.midi >= 21 && n.midi <= 108));
+check('arrangement: notas dentro de la canción', arr.notes.every(n => n.start < arr.meta.totalSteps));
+check('arrangement: acordes por compás', arr.chords.length === 40 * 4);
+check('arrangement: intro más suave que drop',
+  Math.max(...arr.notes.filter(n => n.start < 128).map(n => n.vel)) <
+  Math.max(...arr.notes.filter(n => n.start >= 128 && n.start < 256).map(n => n.vel)));
+const arr2 = E.generateArrangement({ seed: 42, style: 'pluck-melody' });
+check('arrangement determinista', JSON.stringify(arr) === JSON.stringify(arr2));
+const arrMidi = E.buildMidiFile(arr);
+check('arrangement: MIDI genera', arrMidi.length > 1000);
 
 // 2. Estructura musical: forma de frase y resolución
 const structured = E.generate({ seed: 1234, bars: 8 });
@@ -119,4 +136,4 @@ check('evento de tempo presente', tempoFound);
 fs.writeFileSync('ejemplo.mid', buf);
 
 if (failures) { console.error(`\n${failures} test(s) fallaron`); process.exit(1); }
-console.log(`OK — ${configs.length} configs (${Object.keys(E.STYLES).length} estilos), ${song.notes.length} notas lead + ${song.chords.length} eventos de acordes, MIDI ${buf.length} bytes, ${nTracks} pistas`);
+console.log(`OK — ${configs.length} configs (${Object.keys(E.STYLES).length} estilos), canción de 40 compases, ${song.notes.length} notas lead + ${song.chords.length} eventos de acordes, MIDI ${buf.length} bytes, ${nTracks} pistas`);

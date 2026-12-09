@@ -105,7 +105,7 @@
         rootPc: clampInt(p.get('k'), 0, 11, 9),
         scale: E.SCALES[p.get('sc')] ? p.get('sc') : 'minor',
         style: E.STYLES[p.get('st')] ? p.get('st') : 'pluck-melody',
-        bars: clampInt(p.get('b'), 4, 16, 8),
+        bars: clampInt(p.get('b'), 4, 40, 8),
         octave: clampInt(p.get('oc'), -1, 1, 0),
         bpm: clampInt(p.get('bpm'), 120, 150, 138),
         density: clampInt(p.get('d'), 20, 100, 70) / 100,
@@ -167,15 +167,17 @@
 
   // ---------- Generación ----------
   function generate() {
-    song = E.generate(opts());
+    const o = opts();
+    song = o.bars === 40 ? E.generateArrangement(o) : E.generate(o);
     undoStack = [];
     $('undo').disabled = true;
     drawRoll();
-    $('export').disabled = false;
+    ['export', 'exportLead', 'exportChords', 'exportVariations'].forEach((id) => $(id).disabled = false);
     const m = song.meta;
     const progTxt = m.progression.join(' – ');
+    const secTxt = m.arrangement ? ' · estructura <b>' + m.sections.map((s) => s.name).join(' – ') + '</b>' : '';
     $('meta').innerHTML =
-      `<b>${m.key}</b> · progresión <b>${progTxt}</b> · forma <b>${m.form}</b> · ` +
+      `<b>${m.key}</b> · progresión <b>${progTxt}</b> · forma <b>${m.form}</b>${secTxt} · ` +
       `${m.bars} compases · ${song.notes.length} notas · BPM ${m.bpm}`;
     stop();
     syncChordCells();
@@ -195,6 +197,9 @@
   $('gen').addEventListener('click', generate);
   $('play').addEventListener('click', () => (playing ? stop() : play()));
   $('export').addEventListener('click', exportMidi);
+  $('exportLead').addEventListener('click', () => exportStem('lead'));
+  $('exportChords').addEventListener('click', () => exportStem('chords'));
+  $('exportVariations').addEventListener('click', exportVariations);
 
   // ---------- Piano roll + edición ----------
   const roll = $('roll');
@@ -410,18 +415,57 @@
   }
 
   // ---------- Exportación ----------
-  function exportMidi() {
-    if (!song) return;
-    const bytes = E.buildMidiFile(song);
+  function downloadMidi(songPart, suffix) {
+    const bytes = E.buildMidiFile(songPart);
     const blob = new Blob([bytes], { type: 'audio/midi' });
     const a = document.createElement('a');
-    const key = song.meta.key.replace(/\s+/g, '-').replace('#', 's');
+    const key = songPart.meta.key.replace(/\s+/g, '-').replace('#', 's');
     a.href = URL.createObjectURL(blob);
-    a.download = `trance-${key}-${song.meta.bpm}bpm-${Date.now()}.mid`;
+    a.download = `trance-${key}-${songPart.meta.bpm}bpm${suffix}-${Date.now()}.mid`;
     a.click();
     URL.revokeObjectURL(a.href);
+  }
+
+  function exportMidi() {
+    if (!song) return;
+    downloadMidi(song, '');
     $('status').textContent = '✓ MIDI exportado — arrástralo a tu DAW';
     setTimeout(() => $('status').textContent = '', 4000);
+  }
+
+  function exportStem(kind) {
+    if (!song) return;
+    if (kind === 'lead') {
+      if (!song.notes.length) return;
+      downloadMidi({ notes: song.notes, chords: [], meta: song.meta }, '-lead');
+    } else {
+      if (!song.chords.length) { $('status').textContent = 'No hay pista de acordes (está desactivada)'; return; }
+      downloadMidi({ notes: song.chords, chords: [], meta: song.meta }, '-acordes');
+    }
+    $('status').textContent = '✓ Stem exportado';
+    setTimeout(() => $('status').textContent = '', 4000);
+  }
+
+  function exportVariations() {
+    if (!song) return;
+    const o = opts();
+    const variations = [
+      { name: 'original', mod: {} },
+      { name: 'aguda', mod: { octave: Math.max(-1, Math.min(1, o.octave + 1)) } },
+      { name: 'suave', mod: { density: Math.max(0.2, o.density - 0.25) } },
+      { name: 'gate', mod: { style: 'gate' } },
+    ];
+    variations.forEach((v, i) => {
+      setTimeout(() => {
+        const vo = Object.assign({}, o, v.mod);
+        const vs = vo.bars === 40 ? E.generateArrangement(vo) : E.generate(vo);
+        downloadMidi(vs, '-' + v.name);
+        if (i === variations.length - 1) {
+          $('status').textContent = '✓ 4 variaciones exportadas (si Chrome pide permiso, acepta "permitir varias descargas")';
+          setTimeout(() => $('status').textContent = '', 5000);
+        }
+      }, i * 400);
+    });
   }
 
   // ---------- Presets ----------
