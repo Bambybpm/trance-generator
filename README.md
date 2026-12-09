@@ -20,7 +20,12 @@ Las melodías **no son aleatorias**: se construyen con estructura musical real:
 - La **semilla** hace cada melodía reproducible: la misma semilla produce siempre la misma melodía
 
 ### Estilos
-Uplifting arpegio · Pluck melódico · Lead sostenido · Trance gate · Big room
+Uplifting arpegio · Pluck melódico · Lead sostenido · Trance gate · Big room · Psytrance · Progressive
+
+### Modo canción (40 compases)
+Selecciona **Canción (40)** en compases y el motor construye una estructura completa:
+**Intro – Build – Drop – Break – Build 2 – Drop 2**, con cambios de octava,
+densidad e intensidad por sección — lista para producir encima.
 
 ### Escalas
 Menor natural · Menor armónica · Frigio · Dórico · Mayor
@@ -33,6 +38,8 @@ Menor natural · Menor armónica · Frigio · Dórico · Mayor
 | Editor de piano roll | Clic para crear, arrastrar para mover, borde derecho para alargar, clic derecho para borrar, Ctrl+Z deshacer |
 | Presets | Guarda configuraciones con nombre y compártelas con enlaces (la URL codifica todo) |
 | Acordes | Pista de pad + bajo siguiendo la progresión (activable) |
+| Stems separados | Exporta solo el lead o solo los acordes, cada uno en su `.mid` |
+| Variaciones | 4 MIDI de golpe: original, aguda, suave y gate — misma melodía, distintos papeles (lead, respuesta...) |
 | Controles | Tonalidad, escala, estilo, compases (4/8/16), octava, BPM 120–150, densidad, semilla |
 
 ## Plugin para Logic Pro (Scripter)
@@ -49,7 +56,7 @@ Menor natural · Menor armónica · Frigio · Dórico · Mayor
 
 - `index.html` — interfaz (piano roll editable, editor de acordes, presets)
 - `app.js` — lógica de interfaz, edición y reproducción WebAudio
-- `engine.js` — motor generativo v2 y escritor MIDI (sin dependencias)
+- `engine.js` — motor generativo v2, modo canción y escritor MIDI (sin dependencias)
 - `scripter.js` — versión MIDI FX para Logic Pro (Scripter)
 - `test.js` — tests: `node test.js` (incluye validación de estructura binaria del MIDI y de calidad musical)
 - `ejemplo.mid` — melodía de ejemplo generada con la app
