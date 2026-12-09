@@ -1,33 +1,55 @@
 # Trance Melody Generator
 
-App web independiente (sin instalación) para generar melodías trance y exportarlas a **MIDI**, listas para arrastrar a **Logic Pro**, Ableton, FL Studio o cualquier DAW.
+App web independiente (sin instalación) para generar melodías trance y exportarlas a **MIDI**, listas para arrastrar a **Logic Pro**, Ableton, FL Studio o cualquier DAW. Incluye también una versión para el plugin **Scripter** de Logic (integración en tiempo real sin compilar nada).
 
-## Cómo usarla
+## Cómo usar la web
 
-1. Descarga el repositorio: botón verde **<> Code** → **Download ZIP**
-2. Descomprime el ZIP en una carpeta
-3. Haz doble clic en **`index.html`** → se abre en Chrome (o cualquier navegador)
-4. Pulsa **⚡ Generar melodía**
-5. **▶ Reproducir** para escucharla directamente en el navegador
-6. **⬇ Exportar MIDI** descarga el archivo `.mid`
-7. Arrastra el `.mid` a una pista de tu DAW
+1. Abre **https://bambybpm.github.io/trance-generator** (o descarga el repo: botón **<> Code** → **Download ZIP**, descomprime y abre `index.html` en Chrome)
+2. Pulsa **⚡ Generar melodía**
+3. **▶ Reproducir** para escucharla en el navegador
+4. **⬇ Exportar MIDI** descarga el `.mid` → arrástralo a tu DAW
 
-`ejemplo.mid` es una melodía de ejemplo generada con la app, por si quieres probar el flujo con Logic antes de generar las tuyas.
+## Qué genera
 
-## Controles
+Las melodías **no son aleatorias**: se construyen con estructura musical real:
 
-| Control | Qué hace |
+- **Forma de frase A – A' – B – resolución** (motivo, variación, contraste, cierre) — la estructura pregunta-respuesta que hace que una melodía "enganche"
+- **Notas de acorde en tiempos fuertes** y notas de paso en los débiles
+- **Saltos melódicos que se resuelven** por grado conjunto en la dirección opuesta
+- **Arco de tensión** a lo largo de la sección y **final resuelto a la tónica**
+- La **semilla** hace cada melodía reproducible: la misma semilla produce siempre la misma melodía
+
+### Estilos
+Uplifting arpegio · Pluck melódico · Lead sostenido · Trance gate · Big room
+
+### Escalas
+Menor natural · Menor armónica · Frigio · Dórico · Mayor
+
+## Funciones
+
+| Función | Detalle |
 |---|---|
-| Tonalidad / Escala | Clave del tema (menor natural, armónica, frigio, dórico, mayor) |
-| Estilo | Uplifting arpegio · Pluck melódico · Big room |
-| Compases | Duración: 4, 8 o 16 compases |
-| BPM | 120–150 (rango típico del trance) |
-| Densidad | Cantidad de notas por compás |
-| Semilla | Cada semilla genera siempre la misma melodía (reproducible) |
-| Incluir acordes | Añade pista de pad + bajo siguiendo la progresión |
+| Progresión de acordes | Plantillas (clásica, épica, emocional...) o personalizada, grado a grado |
+| Editor de piano roll | Clic para crear, arrastrar para mover, borde derecho para alargar, clic derecho para borrar, Ctrl+Z deshacer |
+| Presets | Guarda configuraciones con nombre y compártelas con enlaces (la URL codifica todo) |
+| Acordes | Pista de pad + bajo siguiendo la progresión (activable) |
+| Controles | Tonalidad, escala, estilo, compases (4/8/16), octava, BPM 120–150, densidad, semilla |
+
+## Plugin para Logic Pro (Scripter)
+
+`scripter.js` convierte el motor en un **MIDI FX en tiempo real** dentro de Logic:
+
+1. Abre Logic con una pista de instrumento (Serum, Vital, Alchemy...)
+2. Pulsa **MIDI FX** en la pista → **Scripter**
+3. En la ventana de código, borra todo, pega el contenido de `scripter.js` y pulsa **Run Script** (⌘R)
+4. Ajusta tonalidad, estilo, densidad... y dale a Play: la melodía suena en tiempo real
+5. Usa un ciclo de 4, 8 o 16 compases para que el patrón se repita alineado
 
 ## Estructura
 
-- `index.html` — interfaz, reproductor WebAudio, piano roll y exportación MIDI
-- `engine.js` — motor generativo y escritor MIDI (sin dependencias)
-- `test.js` — tests: `node test.js` valida generación y estructura binaria del MIDI
+- `index.html` — interfaz (piano roll editable, editor de acordes, presets)
+- `app.js` — lógica de interfaz, edición y reproducción WebAudio
+- `engine.js` — motor generativo v2 y escritor MIDI (sin dependencias)
+- `scripter.js` — versión MIDI FX para Logic Pro (Scripter)
+- `test.js` — tests: `node test.js` (incluye validación de estructura binaria del MIDI y de calidad musical)
+- `ejemplo.mid` — melodía de ejemplo generada con la app
