@@ -166,6 +166,26 @@ for (const st of ['scale-run', 'scale-arp']) {
   check(`${st}: todas las notas en la escala`, sg.notes.every((n) => scSteps.includes((((n.midi - 60 - cfg.rootPc) % 12) + 12) % 12)));
 }
 
+// 7d. Motor de motivos (estilos de rejilla): repetición reconocible
+const motifSong = E.generate({ seed: 1234, bars: 8, style: 'pluck-melody' });
+const rhythmOf = (b) => motifSong.notes.filter((n) => n.start >= b * 16 && n.start < (b + 1) * 16).map((n) => n.start - b * 16).join(',');
+check('motivo: mismo ritmo en compás 1 y 3 (frase A y Avar)', rhythmOf(0) === rhythmOf(2));
+check('motivo: mismo ritmo en compás 2 y 4', rhythmOf(1) === rhythmOf(3));
+const contourDeg = (b) => {
+  const steps = E.SCALES.minor.steps;
+  const degOf = (m) => {
+    for (let d = -2; d <= 16; d++) {
+      if (60 + 9 + steps[((d % 7) + 7) % 7] + 12 * Math.floor(d / 7) === m) return d;
+    }
+    return null;
+  };
+  const ms = motifSong.notes.filter((n) => n.start >= b * 16 && n.start < (b + 1) * 16).map((n) => degOf(n.midi));
+  return ms.slice(1).map((m, i) => Math.sign(m - ms[i]));
+};
+const c0 = contourDeg(0), c1 = contourDeg(1);
+const match = c0.filter((s, i) => s === c1[i]).length;
+check(`motivo: el compás 2 repite el contorno del 1 en grados (${match}/${c0.length} intervalos)`, match >= c0.length - 2);
+
 // 8. Guardar ejemplo
 fs.writeFileSync('ejemplo.mid', buf);
 

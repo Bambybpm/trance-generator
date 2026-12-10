@@ -22,6 +22,8 @@ Las melodías **no son aleatorias**: se construyen con estructura musical real:
 ### Estilos
 Uplifting arpegio · Pluck melódico · Lead sostenido · Trance gate · Big room · Psytrance · Progressive · **Escala corrida (nota por nota)** · **Arpegio de escala**
 
+Los estilos melódicos (Pluck, Lead sostenido, Progressive, Big room) usan un **motor de motivos**: componen una frase corta y la repiten transportada al acorde siguiente (secuencia), con una sola nota de variación, contraste de registro en la sección B y resolución final. Así las melodías enganchan en vez de sonar aleatorias.
+
 ### Ritmos predefinidos
 Además del modo Auto: Corcheas · Semicorcheas · Síncopa · Contratiempo — forzan la rejilla rítmica de los estilos de frase
 

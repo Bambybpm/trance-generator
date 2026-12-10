@@ -199,7 +199,7 @@
       } else {
         const tier = density > 0.66 ? 'dense' : (density > 0.4 ? 'mid' : 'sparse');
         const pool = PLUCK_POOLS[tier];
-        barSets = [pool[variantIdx % pool.length], pool[(variantIdx + 1) % pool.length]];
+        barSets = [pool[variantIdx % pool.length], pool[variantIdx % pool.length]];
       }
       for (let bar = 0; bar < 2; bar++) {
         const set = barSets[bar];
@@ -260,15 +260,15 @@
 
     // Estado del contorno melódico (grados de la escala)
     let walk = 7 + Math.floor(rnd() * 3);
-    let leapPending = 0;
-    let phraseCache = null; // grados de la frase A, para Avar y ares
+    let phraseCache = null; // motivo de la frase A {degs, barOns, roots}, para Avar y ares
     let runSpan = 13, runDir = 1, runStart = 0; // corrida de escala: estado por compás
     let arpRot = 0;                             // arpegio de escala: rotación por compás
 
     for (let p = 0; p < nPhrases; p++) {
       const role = roles[p];
       const baseStep = p * STEPS_PER_PHRASE;
-      const variantIdx = (role === 'B') ? p + 1 : p;
+      // Avar repite el ritmo exacto de A (misma figura rítmica) para que el motivo se reconozca
+      const variantIdx = (role === 'B') ? p + 1 : (role === 'Avar' ? p - 1 : p);
       const rhythm = buildRhythm(o.style, o.density, rnd, role, variantIdx, o.rhythm);
 
       const useArpPattern = o.style === 'uplifting-arp' || o.style === 'gate' || o.style === 'psytrance';
@@ -276,6 +276,118 @@
       if (useArpPattern) {
         arpTones = [0, 1, 2].sort(() => rnd() - 0.5);
         if (role === 'B') arpTones.reverse();
+      }
+
+      // ---- Estilos de rejilla: motor de MOTIVOS (repetición con variación) ----
+      // una frase = motivo en el compás 1 + el mismo motivo transportado al
+      // acorde del compás 2; Avar muta una nota, B sube el registro, ares resuelve
+      const gridStyle = o.style === 'pluck-melody' || o.style === 'sustained-lead' || o.style === 'progressive' || o.style === 'big-room';
+      let motifDegs = null;
+      let gridBarOns = 0;
+      let gridRoots = null;
+      let gridBarSteps = null;
+      if (gridStyle) {
+        const barA = Math.floor(baseStep / STEPS_PER_BAR);
+        const chA = chordDegrees(prog[barA % prog.length]);
+        const chB = chordDegrees(prog[(barA + 1) % prog.length]);
+        const barOns = rhythm.filter((on) => on.step < 16);
+        gridBarOns = barOns.length;
+        gridBarSteps = barOns.map((on) => on.step);
+        gridRoots = [chA[0], chB[0]];
+        const smooth = o.style === 'progressive';
+
+        const buildBarMotif = (chords, startDeg, cadence) => {
+          const m = [];
+          let cur = 0;
+          for (let i = 0; i < barOns.length; i++) {
+            const strongInBar = (barOns[i].step % 4) === 0;
+            if (i === 0) {
+              cur = (startDeg == null)
+                ? chords[smooth ? 0 : pick(rnd, [0, 1, 2, 0])]
+                : clamp(startDeg, -1, 9);
+            } else {
+              const r = rnd();
+              let move;
+              if (!smooth && r < 0.08) {
+                move = (rnd() < 0.5 ? 1 : -1) * 3; // salto ocasional
+              } else {
+                move = pick(rnd, smooth ? [1, 1, -1, -1, 0] : [1, 1, -1, -1, 2, -2, 1]);
+              }
+              cur = clamp(cur + move, -2, 10); // ventana de registro: deja sitio para transportar
+            }
+            if (strongInBar) cur = nearestChordDegree(cur, chords); // también la primera nota si cae en fuerte
+            m.push(cur);
+          }
+          if (cadence) m[m.length - 1] = chords[0];
+          return m;
+        };
+        const stretch = (arr, n) => Array.from({ length: n }, (_, i) => arr[Math.min(i, arr.length - 1)]);
+
+        if ((role === 'Avar' || role === 'ares') && phraseCache) {
+          const pc = phraseCache;
+          const t1 = chA[0] - pc.roots[0];
+          const t2 = chB[0] - pc.roots[1];
+          const seg1 = pc.degs.slice(0, pc.barOns).map((d) => d + t1);
+          const seg2 = pc.degs.slice(pc.barOns).map((d) => d + t2);
+          if (role === 'Avar') {
+            motifDegs = stretch(seg1, gridBarOns).concat(stretch(seg2, rhythm.length - gridBarOns));
+            // voice leading: octavas que continúan bien de una nota a la siguiente
+            let prevD = motifDegs[0];
+            motifDegs = motifDegs.map((d, i) => {
+              if (i === 0) return d;
+              let dd = d;
+              while (dd - prevD > 4) dd -= 7;
+              while (prevD - dd > 4) dd += 7;
+              prevD = dd;
+              return dd;
+            });
+            // variación: cambia UNA nota débil (el motivo sigue reconociéndose)
+            const weak = [];
+            for (let i = 0; i < motifDegs.length; i++) {
+              if (gridBarSteps[i % gridBarOns] % 4 !== 0) weak.push(i);
+            }
+            if (weak.length && rnd() < 0.8) {
+              const i = weak[Math.floor(rnd() * weak.length)];
+              motifDegs[i] = clamp(motifDegs[i] + pick(rnd, [1, -1]), -2, 10);
+            }
+          } else {
+            // cierre: primera mitad = el motivo, segunda = resolución descendente al acorde
+            motifDegs = stretch(seg1, gridBarOns);
+            const desc = [nearestChordDegree(chB[0] + 4, chB), nearestChordDegree(chB[0] + 2, chB), chB[0]];
+            const tail = [];
+            for (let i = 0; i < rhythm.length - gridBarOns; i++) {
+              // tras la cadena descendente, pulso tónica-quinta hasta el remate final
+              tail.push(i < desc.length ? desc[i] : (((i - desc.length) % 2 === 0) ? chB[0] : chB[2]));
+            }
+            motifDegs = motifDegs.concat(tail);
+          }
+        } else {
+          const startDeg = (role === 'B') ? Math.min(walk + 3 + Math.floor(rnd() * 2), 8) : null;
+          const mA = buildBarMotif(chA, startDeg, false);
+          // compás 2 = EL MISMO motivo transportado al acorde siguiente (secuencia),
+          // con voice leading: se elige la octava que continúa mejor desde el compás 1
+          const t = chB[0] - chA[0];
+          let prev = mA[mA.length - 1];
+          const mB = mA.map((d) => {
+            let dd = d + t;
+            while (dd - prev > 4) dd -= 7;
+            while (prev - dd > 4) dd += 7;
+            prev = dd;
+            return dd;
+          });
+          mB[mB.length - 1] = chB[0]; // remate en el acorde
+          if (rnd() < 0.35) { // una nota débil distinta para que respire
+            const weak = [];
+            for (let i = 0; i < mB.length - 1; i++) {
+              if (barOns[i].step % 4 !== 0) weak.push(i);
+            }
+            if (weak.length) {
+              const i = weak[Math.floor(rnd() * weak.length)];
+              mB[i] = clamp(mB[i] + pick(rnd, [1, -1]), -2, 10);
+            }
+          }
+          motifDegs = mA.concat(mB);
+        }
       }
 
       const onsetsDeg = [];
@@ -320,36 +432,13 @@
             deg = chDegs[idx] + (Math.floor(on.step / 8) === 1 ? 7 : 0);
           }
         } else {
-          if (role === 'Avar' && phraseCache) {
-            deg = phraseCache[onsetsDeg.length] + (rnd() < 0.35 ? pick(rnd, [1, -1]) : 0);
-          } else if ((role === 'ares') && phraseCache) {
-            deg = phraseCache[onsetsDeg.length];
-          } else {
-            let move;
-            if (leapPending) {
-              move = leapPending; leapPending = 0;
-            } else {
-              const r = rnd();
-              const smooth = o.style === 'progressive';
-              if (!smooth && r < 0.1) {
-                const dir = rnd() < 0.5 ? 1 : -1;
-                move = dir * (3 + Math.floor(rnd() * 3));
-                leapPending = -dir;
-              } else {
-                move = pick(rnd, smooth ? [1, 1, -1, -1, 0, 0] : [1, 1, -1, -1, 0, 2, -2]);
-              }
-            }
-            if (role === 'B') walk += 0; // el contraste B lo aporta la variación del ritmo
-            walk += move;
-            deg = walk;
-          }
-
-          if (strong) deg = nearestChordDegree(deg, chDegs);
+          // estilos de rejilla: el motivo ya está construido para toda la frase
+          deg = motifDegs[Math.min(onsetsDeg.length, motifDegs.length - 1)];
           walk = deg;
-
-          // resolución final: última nota de la frase de cierre → tónica/acorde
+          // resolución final: última nota de la frase de cierre → acorde
           if (role === 'ares' && on === rhythm[rhythm.length - 1]) {
             deg = chDegs[0];
+            walk = deg;
           }
         }
 
@@ -372,7 +461,11 @@
         });
       }
 
-      if (role === 'A') phraseCache = onsetsDeg.slice();
+      if (role === 'A') {
+        phraseCache = gridStyle
+          ? { degs: motifDegs.slice(), barOns: gridBarOns, roots: gridRoots.slice() }
+          : onsetsDeg.slice();
+      }
 
       // acordes: tríada + bajo por compás
       if (o.includeChords) {
