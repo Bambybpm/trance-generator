@@ -569,27 +569,41 @@
     master.gain.value = 0.5;
     master.connect(audio.destination);
 
-    const playNote = (n, isChord) => {
+    const playNote = (n, isChord, vocal) => {
       const t = t0 + n.start * stepSec;
       const d = Math.max(0.05, n.dur * stepSec);
-      const osc = audio.createOscillator();
-      osc.type = isChord ? 'triangle' : 'sawtooth';
-      osc.frequency.value = noteFreq(n.midi);
-      const filt = audio.createBiquadFilter();
-      filt.type = 'lowpass';
-      filt.frequency.setValueAtTime(isChord ? 900 : 3500, t);
-      filt.frequency.exponentialRampToValueAtTime(isChord ? 700 : 900, t + d);
+      const tone = CHOIR_TONES[$('choirTone').value] || CHOIR_TONES.angelical;
       const g = audio.createGain();
-      const v = (n.vel / 127) * (isChord ? 0.16 : 0.3);
+      const v = (n.vel / 127) * (vocal ? 0.4 : (isChord ? 0.16 : 0.3));
       g.gain.setValueAtTime(0.0001, t);
-      g.gain.exponentialRampToValueAtTime(v, t + 0.015);
+      g.gain.exponentialRampToValueAtTime(v, t + (vocal ? Math.max(0.03, tone.attack) : 0.015));
       g.gain.exponentialRampToValueAtTime(0.0001, t + d);
-      osc.connect(filt); filt.connect(g); g.connect(master);
+      g.connect(master);
+      const osc = audio.createOscillator();
+      osc.frequency.value = noteFreq(n.midi) * (vocal ? tone.scale : 1);
+      if (vocal) {
+        // boca de coro: el oscilador pasa por los filtros de formante de la voz elegida
+        osc.type = 'sawtooth';
+        tone.f.forEach((freq, i) => {
+          const bp = audio.createBiquadFilter();
+          bp.type = 'bandpass'; bp.frequency.value = freq; bp.Q.value = 9 - i * 2;
+          const fg = audio.createGain(); fg.gain.value = tone.gains[i];
+          osc.connect(bp); bp.connect(fg); fg.connect(g);
+        });
+      } else {
+        osc.type = isChord ? 'triangle' : 'sawtooth';
+        const filt = audio.createBiquadFilter();
+        filt.type = 'lowpass';
+        filt.frequency.setValueAtTime(isChord ? 900 : 3500, t);
+        filt.frequency.exponentialRampToValueAtTime(isChord ? 700 : 900, t + d);
+        osc.connect(filt); filt.connect(g);
+      }
       osc.start(t); osc.stop(t + d + 0.05);
     };
 
-    song.notes.forEach((n) => playNote(n, false));
-    song.chords.forEach((n) => playNote(n, true));
+    const vocal = !!song.meta.choir;
+    song.notes.forEach((n) => playNote(n, false, vocal));
+    song.chords.forEach((n) => playNote(n, true, vocal));
 
     // bombo sintetizado en la escucha (se puede mutear con la casilla 🥁)
     if (song.drums && song.drums.length && $('drumPlayback').checked) {
@@ -654,8 +668,8 @@
   // ---------- Coros WAV: síntesis de formantes (v14) ----------
   const CHOIR_TONES = {
     angelical: { f: [800, 1150, 2900], scale: 1.0, vib: 5.2, vibAmt: 0.008, attack: 0.12, gains: [1, 0.6, 0.35] },
-    nino: { f: [1000, 1500, 3400], scale: 1.18, vib: 5.8, vibAmt: 0.012, attack: 0.05, gains: [1, 0.7, 0.45] },
-    gregoriano: { f: [320, 800, 2400], scale: 0.9, vib: 3.8, vibAmt: 0.006, attack: 0.25, gains: [1, 0.5, 0.2] },
+    nino: { f: [1000, 1500, 3400], scale: 1.335, vib: 5.8, vibAmt: 0.014, attack: 0.05, gains: [1, 0.7, 0.45] },
+    gregoriano: { f: [320, 800, 2400], scale: 0.84, vib: 3.8, vibAmt: 0.006, attack: 0.25, gains: [1, 0.5, 0.2] },
   };
   function exportChoirWav() {
     if (!song) return;
@@ -916,6 +930,6 @@
   refreshPresetList();
   generate();
   // indicador de versión: si no pone v8, el navegador tiene una copia vieja en caché
-  $('status').textContent = '✓ v13 cargada';
+  $('status').textContent = '✓ v15 cargada';
   setTimeout(() => { if (!$('status').textContent.startsWith('ℹ')) $('status').textContent = ''; }, 3000);
 })();
