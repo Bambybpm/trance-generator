@@ -9,8 +9,11 @@
   let audio = null;
   let playing = false;
   let playTimer = null;
+  let playRAF = null;
+  let playStartInfo = null;
   let customProg = null;   // null = auto; array de 4 grados si el usuario edita
   let undoStack = [];
+  let lastUsedSeed = null; // semilla que generó la melodía actual
 
   const PRESET_KEY = 'trance-presets-v1';
 
@@ -18,6 +21,7 @@
     rootPc: 9, scale: 'minor', style: 'pluck-melody', bars: 8, octave: 0,
     bpm: 138, density: 0.7, seed: 1234, includeChords: true,
     progressionId: 'auto', progression: null, rhythm: 'auto',
+    mode: 'melody', figure: 'updown',
   };
 
   const BUILT_INS = [
@@ -37,6 +41,11 @@
     o.value = k; o.textContent = v;
     if (i === 0) o.selected = true;
     $('rhythm').appendChild(o);
+  });
+  $('mode').appendChild(new Option('Melodía', 'melody'));
+  $('mode').appendChild(new Option('Escala', 'scale'));
+  Object.entries(E.FIGURES).forEach(([k, v]) => {
+    $('figure').appendChild(new Option(v, k));
   });
   E.NOTE_NAMES.forEach((n, i) => {
     const o = document.createElement('option');
@@ -79,6 +88,8 @@
       scale: $('scale').value,
       style: $('style').value,
       rhythm: $('rhythm').value,
+      mode: $('mode').value,
+      figure: $('figure').value,
       bars: +$('bars').value,
       octave: +$('octave').value,
       bpm: +$('bpm').value,
@@ -93,6 +104,9 @@
   function applyOpts(o) {
     o = Object.assign({}, DEFAULTS, o);
     $('rhythm').value = o.rhythm;
+    $('mode').value = o.mode || 'melody';
+    $('figure').value = o.figure || 'updown';
+    $('figure').disabled = $('mode').value !== 'scale';
     $('root').value = o.rootPc;
     $('scale').value = o.scale;
     $('style').value = o.style;
@@ -116,6 +130,8 @@
     const p = new URLSearchParams();
     p.set('k', o.rootPc); p.set('sc', o.scale); p.set('st', o.style);
     if (o.rhythm && o.rhythm !== 'auto') p.set('rh', o.rhythm);
+    if (o.mode && o.mode !== 'melody') p.set('md', o.mode);
+    if (o.mode === 'scale') p.set('fg', o.figure);
     p.set('b', o.bars); p.set('oc', o.octave); p.set('bpm', o.bpm);
     p.set('d', Math.round(o.density * 100)); p.set('s', o.seed);
     p.set('ch', o.includeChords ? 1 : 0);
@@ -133,6 +149,8 @@
         scale: E.SCALES[p.get('sc')] ? p.get('sc') : 'minor',
         style: E.STYLES[p.get('st')] ? p.get('st') : 'pluck-melody',
         rhythm: E.RHYTHMS[p.get('rh')] ? p.get('rh') : 'auto',
+        mode: p.get('md') === 'scale' ? 'scale' : 'melody',
+        figure: E.FIGURES[p.get('fg')] ? p.get('fg') : 'updown',
         bars: clampInt(p.get('b'), 4, 40, 8),
         octave: clampInt(p.get('oc'), -1, 1, 0),
         bpm: clampInt(p.get('bpm'), 120, 150, 138),
@@ -196,7 +214,10 @@
   // ---------- Generación ----------
   function generate() {
     const o = opts();
-    song = o.bars === 40 ? E.generateArrangement(o) : E.generate(o);
+    lastUsedSeed = o.seed;
+    song = o.mode === 'scale'
+      ? E.generateScale(o)
+      : (o.bars === 40 ? E.generateArrangement(o) : E.generate(o));
     undoStack = [];
     $('undo').disabled = true;
     drawRoll();
@@ -219,13 +240,24 @@
     $('seed').value = Math.floor(Math.random() * 99999) + 1;
     generate();
   });
-  ['root', 'scale', 'style', 'rhythm', 'bars', 'octave', 'bpm', 'density', 'includeChords'].forEach((id) => {
-    $(id).addEventListener('change', generate);
+  ['root', 'scale', 'style', 'rhythm', 'mode', 'figure', 'bars', 'octave', 'bpm', 'density', 'includeChords'].forEach((id) => {
+    $(id).addEventListener('change', () => {
+      if (id === 'mode') $('figure').disabled = $('mode').value !== 'scale';
+      generate();
+    });
   });
-  // "Generar melodía" saca siempre una semilla nueva: cada pulsación, melodía nueva
+  // "Generar": si escribiste una semilla nueva, la usa; si no, saca una nueva
   $('gen').addEventListener('click', () => {
-    $('seed').value = Math.floor(Math.random() * 999999) + 1;
+    const typed = +$('seed').value || 1;
+    if (lastUsedSeed !== null && typed === lastUsedSeed) {
+      $('seed').value = Math.floor(Math.random() * 999999) + 1;
+    }
     generate();
+  });
+  // cambiar la semilla a mano (o pulsar Enter) regenera al momento
+  $('seed').addEventListener('change', generate);
+  $('seed').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { e.preventDefault(); generate(); }
   });
   $('play').addEventListener('click', () => (playing ? stop() : play()));
   $('export').addEventListener('click', exportMidi);
@@ -272,7 +304,7 @@
     return best === null ? clampInt(midi, view.minP, view.maxP) : best;
   }
 
-  function drawRoll() {
+  function drawRoll(playPos) {
     const W = roll.width, H = roll.height;
     ctx2d.clearRect(0, 0, W, H);
     if (!song) return;
@@ -300,6 +332,21 @@
       g.addColorStop(0, '#8a6bff'); g.addColorStop(1, '#00d4ff');
       ctx2d.fillStyle = g;
       ctx2d.fillRect(px(n.start), py(n.midi) - nh / 2, Math.max(2, px(n.dur) - 1), nh);
+      // notas sonando ahora: borde blanco
+      if (playPos != null && playPos >= n.start && playPos < n.start + n.dur) {
+        ctx2d.strokeStyle = '#ffffff';
+        ctx2d.lineWidth = 1.5;
+        ctx2d.strokeRect(px(n.start) - 1, py(n.midi) - nh / 2 - 1, Math.max(3, px(n.dur) - 1) + 2, nh + 2);
+        ctx2d.lineWidth = 1;
+      }
+    }
+    // cabeza de reproducción
+    if (playPos != null && playPos >= 0 && playPos <= song.meta.totalSteps) {
+      const x = (playPos / song.meta.totalSteps) * W;
+      ctx2d.fillStyle = 'rgba(255, 255, 255, 0.9)';
+      ctx2d.fillRect(x - 1, 0, 2, H);
+      ctx2d.fillStyle = 'rgba(255, 255, 255, 0.12)';
+      ctx2d.fillRect(x - 12, 0, 12, H);
     }
   }
 
@@ -437,6 +484,16 @@
     song.notes.forEach((n) => playNote(n, false));
     song.chords.forEach((n) => playNote(n, true));
 
+    playStartInfo = { t0, stepSec };
+    const tick = () => {
+      if (!playing || !audio || !playStartInfo) return;
+      const pos = (audio.currentTime - playStartInfo.t0) / playStartInfo.stepSec;
+      drawRoll(pos);
+      playRAF = requestAnimationFrame(tick);
+    };
+    if (playRAF) cancelAnimationFrame(playRAF);
+    playRAF = requestAnimationFrame(tick);
+
     playTimer = setTimeout(stop, (song.meta.totalSteps * stepSec + 0.5) * 1000);
   }
 
@@ -444,6 +501,9 @@
     playing = false;
     $('play').textContent = '▶ Reproducir';
     if (playTimer) { clearTimeout(playTimer); playTimer = null; }
+    if (playRAF) { cancelAnimationFrame(playRAF); playRAF = null; }
+    playStartInfo = null;
+    if (song) drawRoll();
     if (audio) { audio.close(); audio = null; }
   }
 

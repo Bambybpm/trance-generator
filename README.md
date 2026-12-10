@@ -36,6 +36,16 @@ densidad e intensidad por sección — lista para producir encima.
 ### Escalas
 Menor natural · Menor armónica · Frigio · Dórico · Mayor · **Hijaz (árabe)** · **Hijazkar (árabe)** · **Nawa Athar (árabe)**
 
+### Modo escala
+
+Selecciona **Escala** en el selector "Modo" y elige figura:
+
+- **Subir / Bajar / Subir y bajar** — la escala pura nota por nota, en corcheas
+- **Arpegio** — 1-3-5-8-5-3 sobre la tónica
+- **Variación (ciclo de 4 compases)** — subir, bajar, arpegio y remate con la octava sostenida, alternando compás a compás
+
+Ideal para ensayar la escala, practicar o crear intro/rolls a partir de ella.
+
 ## Funciones
 
 | Función | Detalle |
@@ -44,6 +54,8 @@ Menor natural · Menor armónica · Frigio · Dórico · Mayor · **Hijaz (árab
 | Editor de piano roll | Clic para crear, arrastrar para mover, borde derecho para alargar, clic derecho para borrar, Ctrl+Z deshacer |
 | Presets | Guarda configuraciones con nombre y compártelas con enlaces (la URL codifica todo) |
 | Acordes | Pista de pad + bajo siguiendo la progresión (activable) |
+| Cabeza de reproducción | Línea que recorre el piano roll durante la reproducción y resalta las notas que suenan |
+| Modo escala | La escala pura: subir, bajar, subir-bajar, arpegio o ciclo de variaciones |
 | Stems separados | Exporta solo el lead o solo los acordes, cada uno en su `.mid` |
 | Variaciones | 4 MIDI de golpe: original, aguda, suave y gate — misma melodía, distintos papeles (lead, respuesta...) |
 | Exportar lote | Genera y descarga 5, 10 o 20 melodías distintas de una vez con tu configuración actual |
