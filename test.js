@@ -150,6 +150,22 @@ for (const f of E.PURE_FIGURES) {
 const varSong = E.generateScale(Object.assign({}, scBase, { figure: 'variation', seed: 5 }));
 check('variación: genera notas', varSong.notes.length > 0);
 
+// 7c. Estilos de escala: deben variar con la semilla incluso con progresión fija
+// (bug v8: scale-run/scale-arp eran deterministas → siempre la misma melodía)
+const fxBase = { rootPc: 9, scale: 'harmonicMinor', style: 'scale-run', rhythm: 'auto', bars: 4, bpm: 140, density: 0.49, includeChords: false, progression: [1, 0, 0, 0] };
+const fxHash = (cfg, s) => E.generate(Object.assign({}, cfg, { seed: s })).notes.map(n => n.start + ':' + n.midi + ':' + n.dur).join(',');
+check('scale-run con progresión fija: semillas distintas → melodías distintas', fxHash(fxBase, 419983) !== fxHash(fxBase, 344881));
+check('scale-run: misma semilla → misma melodía', fxHash(fxBase, 419983) === fxHash(fxBase, 419983));
+for (const st of ['scale-run', 'scale-arp']) {
+  const cfg = Object.assign({}, fxBase, { style: st, bars: 8, density: 0.7 });
+  const hashes = new Set([111, 222, 777, 4242, 99999].map((s) => fxHash(cfg, s)));
+  check(`${st}: 5 semillas → melodías mayormente distintas`, hashes.size >= 4);
+  const sg = E.generate(Object.assign({}, cfg, { seed: 999 }));
+  check(`${st}: rango/velocidad/duración válidos`, sg.notes.every(n => n.midi >= 21 && n.midi <= 108 && n.vel >= 1 && n.vel <= 127 && n.dur > 0));
+  const scSteps = E.SCALES[cfg.scale].steps;
+  check(`${st}: todas las notas en la escala`, sg.notes.every((n) => scSteps.includes((((n.midi - 60 - cfg.rootPc) % 12) + 12) % 12)));
+}
+
 // 8. Guardar ejemplo
 fs.writeFileSync('ejemplo.mid', buf);
 
