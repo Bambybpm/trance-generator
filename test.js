@@ -271,6 +271,13 @@ const bufD = E.buildMidiFile({ notes: [], chords: [], drums: sdrop.drums, meta: 
   const cmHigh = E.generate({ rootPc: 9, scale: 'minor', style: 'cantadita', bars: 8, seed: 3131, density: 0.95 });
   const cmLow = E.generate({ rootPc: 9, scale: 'minor', style: 'cantadita', bars: 8, seed: 3131, density: 0.5 });
   check('cantadita: la densidad rellena (más notas a densidad alta)', cmHigh.notes.length > cmLow.notes.length);
+  const est1 = E.generate({ rootPc: 9, scale: 'minor', style: 'cantadita', bars: 8, seed: 3131, density: 0.5 });
+  const est2 = E.generate({ rootPc: 9, scale: 'minor', style: 'cantadita', bars: 8, seed: 3131, density: 0.75 });
+  const grid = (ns) => JSON.stringify(ns.map((n) => [n.start, n.dur]));
+  check('cantadita: frase estable bajo el 75% de densidad (la de v17)', grid(est1.notes) === grid(est2.notes));
+  const dupSong = E.generate({ rootPc: 9, scale: 'minor', style: 'cantadita', bars: 8, seed: 3131, density: 0.7 });
+  const st = dupSong.notes.map((n) => n.start);
+  check('cantadita: sin pasos repetidos en ninguna densidad', new Set(st).size === st.length);
 }
 
 // 7j. Selector de ritmo: override global sobre todos los estilos
