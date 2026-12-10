@@ -90,7 +90,7 @@ check('formato 1', buf.readUInt16BE(8) === 1);
 check('PPQ 480', buf.readUInt16BE(12) === 480);
 
 // 7. Parseo completo de chunks y eventos
-let pos = 14, tracks = 0, noteOns = 0, noteOffs = 0, tempoFound = false;
+let pos = 14, tracks = 0, noteOns = 0, noteOffs = 0, tempoFound = false, drumOns = 0;
 const nTracks = buf.readUInt16BE(10);
 while (pos < buf.length && tracks < nTracks) {
   const id = buf.slice(pos, pos + 4).toString();
@@ -115,11 +115,12 @@ while (pos < buf.length && tracks < nTracks) {
         check('tempo correcto', Math.round(60000000 / us) === song.meta.bpm);
       }
       p += mlen;
-    } else if (status === 0x90) {
+    } else if ((status & 0xf0) === 0x90) {
+      if ((status & 0x0f) === 9) drumOns++;
       noteOns++; p += 2;
-    } else if (status === 0x80) {
+    } else if ((status & 0xf0) === 0x80) {
       noteOffs++; p += 2;
-    } else if (status === 0xb0) {
+    } else if ((status & 0xf0) === 0xb0) {
       p += 2; // control change (portamento del estilo ácido)
     } else {
       check('evento desconocido ' + status.toString(16), false); p = end;
@@ -208,6 +209,31 @@ for (const sc of ['bhairavi', 'todi', 'marva', 'hungarianMinor']) {
   const sg = E.generate({ rootPc: 2, scale: sc, style: 'pluck-melody', bars: 8, seed: 99, density: 0.7 });
   const st = E.SCALES[sc].steps;
   check(`${sc}: genera notas en su escala`, sg.notes.length > 0 && sg.notes.every((n) => st.includes((((n.midi - 60 - 2) % 12) + 12) % 12)));
+}
+
+// 7g. Secciones sueltas: parte con su carácter + batería generativa
+for (const sec of ['intro', 'build', 'drop', 'break', 'outro']) {
+  const sg = E.generateSection({ rootPc: 9, scale: 'minor', style: 'pluck-melody', bars: 8, seed: 4242, section: sec, density: 0.7 });
+  check(`sección ${sec}: genera melodía + batería`, sg.notes.length > 0 && sg.drums.length > 0);
+  check(`sección ${sec}: cabe en 8 compases`, sg.notes.every((n) => n.start < 8 * E.STEPS_PER_BAR) && sg.drums.every((n) => n.start < 8 * E.STEPS_PER_BAR));
+  check(`sección ${sec}: determinista`, E.generateSection({ rootPc: 9, scale: 'minor', style: 'pluck-melody', bars: 8, seed: 4242, section: sec, density: 0.7 }).drums.length === sg.drums.length);
+}
+const sdrop = E.generateSection({ rootPc: 9, scale: 'minor', style: 'pluck-melody', bars: 4, seed: 7, section: 'drop', density: 0.8 });
+const kicks = sdrop.drums.filter((n) => n.midi === 36);
+check('sección drop: bombo four-on-floor (4 por compás)', kicks.length === 16 && kicks.every((n) => n.start % 4 === 0));
+check('sección drop: palmas en tiempos 2 y 4', sdrop.drums.filter((n) => n.midi === 39).every((n) => n.start % 16 === 4 || n.start % 16 === 12));
+const sbrk = E.generateSection({ rootPc: 9, scale: 'minor', style: 'pluck-melody', bars: 4, seed: 7, section: 'break', density: 0.8 });
+check('sección break: sin bombo', !sbrk.drums.some((n) => n.midi === 36));
+// batería de canción completa: sigue el mapa de secciones (compases 0-7 = intro, 12-19 = drop)
+const dSong = E.buildDrums({ seed: 5, bars: 40, density: 0.8 });
+check('canción: compás 0 sin palma (intro)', !dSong.some((n) => n.midi === 39 && n.start < 16));
+check('canción: compás 12 con bombo 118 (drop)', dSong.some((n) => n.midi === 36 && n.start >= 192 && n.start < 208 && n.vel === 118));
+// export solo batería: MIDI con la pista Drums en canal 10
+const bufD = E.buildMidiFile({ notes: [], chords: [], drums: sdrop.drums, meta: Object.assign({}, sdrop.meta, { drumsOnly: true }) });
+{
+  const s = Buffer.from(bufD).toString('latin1');
+  check('MIDI solo batería: pista Drums en canal 10', s.includes('Drums') && bufD.includes(0x99));
+  check('MIDI solo batería: sin pista Lead', !s.includes('Lead'));
 }
 
 // 8. Guardar ejemplo

@@ -7,7 +7,7 @@
 <script>
   // Si publico una versión nueva, fuerza una recarga limpia una sola vez
   (function () {
-    var APP_VERSION = 12;
+    var APP_VERSION = 13;
     try {
       if (localStorage.getItem('tg-version') !== String(APP_VERSION)) {
         localStorage.setItem('tg-version', String(APP_VERSION));
@@ -195,6 +195,16 @@
           <option value="40">Canción (40)</option>
         </select>
         <label class="check" style="margin-top:12px"><input type="checkbox" id="includeChords" checked> Incluir acordes (pad + bajo)</label>
+        <label style="text-transform:none;letter-spacing:0;margin-top:10px">Parte del track</label>
+        <select id="section">
+          <option value="none" selected>Canción completa</option>
+          <option value="intro">Intro</option>
+          <option value="build">Build</option>
+          <option value="drop">Drop</option>
+          <option value="break">Break</option>
+          <option value="outro">Outro</option>
+        </select>
+        <label class="check" style="margin-top:8px"><input type="checkbox" id="includeDrums"> Batería en el MIDI</label>
       </div>
       <div class="group">
         <label>🎲 Azar</label>
@@ -268,6 +278,7 @@
           <button id="exportLead" disabled>⬇ Solo lead</button>
           <button id="exportChords" disabled>⬇ Solo acordes</button>
           <button id="exportVariations" disabled>🎁 4 variaciones</button>
+          <button id="exportDrums" disabled>⬇ Solo batería</button>
           <div class="menurow">
             <button id="exportBatch" disabled>⚡ Lote</button>
             <select id="batchCount">
@@ -285,10 +296,10 @@
     <div class="meta" id="meta"></div>
   </div>
 
-  <footer>El archivo <code>.mid</code> se puede arrastrar directamente a una pista de Logic Pro, Ableton, FL Studio, etc. · <span id="version">v12</span></footer>
+  <footer>El archivo <code>.mid</code> se puede arrastrar directamente a una pista de Logic Pro, Ableton, FL Studio, etc. · <span id="version">v13</span></footer>
 </div>
 
-<script src="engine.js?v=12"></script>
-<script src="app.js?v=12"></script>
+<script src="engine.js?v=13"></script>
+<script src="app.js?v=13"></script>
 </body>
 </html>
