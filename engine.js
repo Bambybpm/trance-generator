@@ -31,6 +31,14 @@
     offbeat: 'Contratiempo',
   };
 
+  const FIGURES = {
+    up: 'Subir',
+    down: 'Bajar',
+    updown: 'Subir y bajar',
+    arp: 'Arpegio',
+    variation: 'Variación (ciclo de 4 compases)',
+  };
+
   const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 
   const STYLES = {
@@ -216,8 +224,10 @@
       rootPc: 9, scale: 'minor', bpm: 138, bars: 8,
       style: 'pluck-melody', density: 0.7, octave: 0,
       seed: 1, includeChords: true, progressionId: 'auto', progression: null,
-      rhythm: 'auto',
+      rhythm: 'auto', mode: 'melody', figure: 'updown',
     }, opts);
+
+    if (o.mode === 'scale') return generateScale(o);
 
     const rnd = mulberry32(o.seed);
     const scale = SCALES[o.scale] || SCALES.minor;
@@ -408,6 +418,84 @@
     };
   }
 
+  // ---- Modo escala: la escala pura, nota por nota / arpegio / variaciones ----
+  function generateScale(opts) {
+    const o = Object.assign({
+      rootPc: 9, scale: 'minor', bpm: 138, bars: 8, octave: 0,
+      seed: 1, includeChords: true, figure: 'updown', rhythm: 'auto',
+    }, opts);
+    const scale = SCALES[o.scale] || SCALES.minor;
+    const steps = scale.steps;
+    const bars = clamp(o.bars | 0, 1, 32);
+    const low = 12 * (5 + o.octave);
+    const high = 12 * (6 + o.octave) + 11;
+    const degAt = (d) => fitRange(midiOfDegree(o.rootPc, steps, d), low, high);
+
+    const notes = [];
+    const chords = [];
+    const figure = FIGURES[o.figure] ? o.figure : 'updown';
+
+    const eighth = (i, d, len) => ({ step: i * 2, deg: d, len: len || 2 });
+    const up = [0, 1, 2, 3, 4, 5, 6, 7].map((d, i) => eighth(i, d));
+    const down = [7, 6, 5, 4, 3, 2, 1, 0].map((d, i) => eighth(i, d));
+    const arpSeq = [0, 2, 4, 7, 4, 2, 0, 2].map((d, i) => eighth(i, d));
+
+    for (let bar = 0; bar < bars; bar++) {
+      const barStart = bar * STEPS_PER_BAR;
+      let seq;
+      if (figure === 'up') seq = up;
+      else if (figure === 'down') seq = down;
+      else if (figure === 'updown') seq = (bar % 2 === 0) ? up : down;
+      else if (figure === 'arp') seq = arpSeq;
+      else {
+        // variación: ciclo de 4 compases (subir, bajar, arpegio, remate)
+        const m = bar % 4;
+        if (m === 0) seq = up;
+        else if (m === 1) seq = down;
+        else if (m === 2) seq = arpSeq;
+        else seq = up.slice(0, 6).concat([{ step: 12, deg: 7, len: 4 }]);
+      }
+
+      for (const s of seq) {
+        const strong = (s.step % 4) === 0;
+        let vel = strong ? 96 : 78;
+        if (s.step === 0) vel = 102;
+        notes.push({ start: barStart + s.step, dur: s.len, midi: degAt(s.deg), vel });
+      }
+
+      if (o.includeChords) {
+        chords.push({
+          start: barStart, dur: STEPS_PER_BAR,
+          midi: fitRange(midiOfDegree(o.rootPc, steps, 0) - 24, 24, 47),
+          vel: 80,
+        });
+      }
+    }
+
+    return {
+      notes,
+      chords: o.includeChords ? chords : [],
+      meta: {
+        bpm: o.bpm,
+        key: NOTE_NAMES[o.rootPc] + ' ' + scale.name,
+        rootPc: o.rootPc,
+        scale: o.scale,
+        scaleSteps: steps,
+        progression: [],
+        progressionDegs: [],
+        rhythm: o.rhythm,
+        form: 'escala · ' + FIGURES[figure].toLowerCase(),
+        bars,
+        style: 'scale',
+        totalSteps: bars * STEPS_PER_BAR,
+        ppq: PPQ,
+        ticksPerStep: TICKS_PER_STEP,
+        mode: 'scale',
+        figure,
+      },
+    };
+  }
+
   // ---- Canción completa: intro → build → drop → break → build → drop 2 ----
   // opts: mismos que generate() (bars se ignora; la estructura es fija de 40 compases)
   function generateArrangement(opts) {
@@ -577,7 +665,7 @@
     return new Uint8Array([...header, ...tracks.flat()]);
   }
 
-  const api = { generate, generateArrangement, buildMidiFile, SCALES, STYLES, RHYTHMS, PROGRESSIONS, NOTE_NAMES, PPQ, STEPS_PER_BAR };
+  const api = { generate, generateArrangement, generateScale, buildMidiFile, SCALES, STYLES, RHYTHMS, FIGURES, PROGRESSIONS, NOTE_NAMES, PPQ, STEPS_PER_BAR };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.TranceEngine = api;
 })(typeof self !== 'undefined' ? self : this);
