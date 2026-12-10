@@ -752,6 +752,104 @@
     };
   }
 
+  // ---- Secciones sueltas + batería generativa (v13) ----
+  const SECTION_DEFS = {
+    intro: { name: 'Intro', oct: -12, filter: 'strong', velMul: 0.75 },
+    build: { name: 'Build', oct: 12, velRamp: [0.8, 1.15] },
+    drop: { name: 'Drop', oct: 0, velAdd: 8 },
+    break: { name: 'Break', oct: -12, filter: 'long', velMul: 0.8 },
+    outro: { name: 'Outro', oct: -12, filter: 'strong', velMul: 0.7, velRamp: [1.0, 0.55] },
+  };
+  // mapa de la canción de 40 compases (igual que generateArrangement)
+  const SONG_SECTION_MAP = [
+    ...Array(8).fill('intro'), ...Array(4).fill('build'), ...Array(8).fill('drop'),
+    ...Array(8).fill('break'), ...Array(4).fill('build'), ...Array(8).fill('drop'),
+  ];
+
+  // batería GM: bombo 36 · palma 39 · hi-hat cerrado 42 · hi-hat abierto 46
+  function drumBarPattern(bar, key, rnd, density) {
+    const on = (step, midi, vel, dur) => ({ start: bar * STEPS_PER_BAR + step, dur, midi, vel, drum: true });
+    const notes = [];
+    if (key === 'intro' || key === 'outro') {
+      for (let s = 0; s < STEPS_PER_BAR; s += 4) {
+        const base = key === 'outro' ? Math.max(60, 100 - (bar % 8) * 5) : 78;
+        notes.push(on(s, 36, base, 3));
+      }
+      for (let s = 2; s < STEPS_PER_BAR; s += 4) if (rnd() < 0.85) notes.push(on(s, 46, 62, 2));
+      for (let s = 0; s < STEPS_PER_BAR; s++) if (s % 2 === 0 && rnd() < density * 0.5) notes.push(on(s, 42, 48 + Math.round(rnd() * 12), 1));
+    } else if (key === 'build') {
+      const ramp = 0.8 + 0.3 * Math.min(1, (bar % 4) / 3);
+      for (let s = 0; s < STEPS_PER_BAR; s += 4) notes.push(on(s, 36, Math.round(95 * ramp), 3));
+      for (let s = 2; s < STEPS_PER_BAR; s += 4) notes.push(on(s, 46, Math.round(75 * ramp), 2));
+      for (let s = 0; s < STEPS_PER_BAR; s++) if (rnd() < density * 0.75) notes.push(on(s, 42, 50 + Math.round(rnd() * 15), 1));
+      if (bar % 4 === 3) {
+        // redoble final: palmas en corcheas subiendo de intensidad
+        for (let s = 0; s < STEPS_PER_BAR; s += 2) notes.push(on(s, 39, 70 + Math.round((s / STEPS_PER_BAR) * 50), 1));
+      }
+    } else if (key === 'drop') {
+      for (let s = 0; s < STEPS_PER_BAR; s += 4) notes.push(on(s, 36, 118, 3));
+      notes.push(on(4, 39, 112, 2));
+      notes.push(on(12, 39, 112, 2));
+      for (let s = 2; s < STEPS_PER_BAR; s += 4) notes.push(on(s, 46, 85, 2));
+      for (let s = 0; s < STEPS_PER_BAR; s++) if (rnd() < density * 0.9) notes.push(on(s, 42, 50 + Math.round(rnd() * 20), 1));
+    } else { // break: sin bombo, palmas suaves, percusión mínima
+      notes.push(on(4, 39, 80, 3));
+      notes.push(on(12, 39, 80, 3));
+      for (let s = 2; s < STEPS_PER_BAR; s += 4) if (rnd() < 0.7) notes.push(on(s, 46, 55, 2));
+      for (let s = 0; s < STEPS_PER_BAR; s++) if (rnd() < density * 0.35) notes.push(on(s, 42, 42 + Math.round(rnd() * 10), 1));
+    }
+    return notes;
+  }
+
+  function buildDrums(o) {
+    const rnd = mulberry32((o.seed | 0) + 7777);
+    const bars = Math.max(1, o.bars | 0);
+    const notes = [];
+    for (let b = 0; b < bars; b++) {
+      const key = o.section && SECTION_DEFS[o.section] ? o.section : SONG_SECTION_MAP[b % SONG_SECTION_MAP.length];
+      notes.push(...drumBarPattern(b, key, rnd, o.density));
+    }
+    return notes;
+  }
+
+  function generateSection(opts) {
+    const o = Object.assign({
+      rootPc: 9, scale: 'minor', bpm: 138, style: 'pluck-melody',
+      density: 0.7, octave: 0, seed: 1, includeChords: true,
+      progressionId: 'auto', progression: null,
+    }, opts);
+    const def = SECTION_DEFS[o.section] || SECTION_DEFS.drop;
+    const bars = Math.max(2, Math.min(40, o.bars | 0));
+    const base = generate(Object.assign({}, o, { bars }));
+
+    const notes = [];
+    for (const n of base.notes) {
+      if (n.vel === 108) continue; // nota de cierre del generador: fuera aquí
+      if (def.filter === 'strong' && n.start % 4 !== 0) continue;
+      if (def.filter === 'long' && n.dur < 4) continue;
+      const pos = n.start / (bars * STEPS_PER_BAR);
+      let vel = n.vel;
+      if (def.velMul) vel *= def.velMul;
+      if (def.velAdd) vel += def.velAdd;
+      if (def.velRamp) vel *= def.velRamp[0] + (def.velRamp[1] - def.velRamp[0]) * pos;
+      notes.push({ start: n.start, dur: n.dur, midi: clamp(n.midi + def.oct, 21, 108), vel: clamp(Math.round(vel), 30, 127) });
+    }
+
+    const drums = buildDrums({ seed: o.seed, bars, section: o.section, density: o.density });
+    return {
+      notes,
+      chords: base.chords,
+      drums,
+      meta: Object.assign({}, base.meta, {
+        form: 'Sección ' + def.name,
+        section: o.section,
+        sectionName: def.name,
+        bars,
+        totalSteps: bars * STEPS_PER_BAR,
+      }),
+    };
+  }
+
   // ---- Escritura MIDI (formato 1: pista de tempo + pistas de notas) ----
   function vlq(n) {
     const bytes = [n & 0x7f];
@@ -771,14 +869,15 @@
     return [...str4('MTrk'), ...u32(bytes.length), ...bytes];
   }
 
-  function notesToEvents(notes, ticksPerStep) {
+  function notesToEvents(notes, ticksPerStep, ch) {
+    ch = ch || 0;
     const evs = [];
     for (const n of notes) {
       const start = Math.round(n.start * ticksPerStep);
       const end = Math.max(start + 1, Math.round((n.start + n.dur) * ticksPerStep) - 1);
       const vel = Math.max(1, Math.min(127, n.vel | 0));
-      evs.push({ tick: start, order: 1, data: [0x90, n.midi & 127, vel] });
-      evs.push({ tick: end, order: 0, data: [0x80, n.midi & 127, 0x40] });
+      evs.push({ tick: start, order: 1, data: [0x90 | ch, n.midi & 127, vel] });
+      evs.push({ tick: end, order: 0, data: [0x80 | ch, n.midi & 127, 0x40] });
     }
     evs.sort((a, b) => a.tick - b.tick || a.order - b.order);
     let last = 0;
@@ -805,16 +904,22 @@
       leadEvents.push({ delta: 0, data: [0xb0, 65, 127] }); // portamento on
       leadEvents.push({ delta: 0, data: [0xb0, 5, 40] });   // tiempo de portamento
     }
-    tracks.push(trackChunk([...leadEvents, ...notesToEvents(song.notes, tps)]));
-    if (song.chords.length) {
-      tracks.push(trackChunk([{ delta: 0, data: [0xff, 0x03, ...vlqStr('Chords')] }, ...notesToEvents(song.chords, tps)]));
+    if (!song.meta.drumsOnly) {
+      tracks.push(trackChunk([...leadEvents, ...notesToEvents(song.notes, tps)]));
+      if (song.chords.length) {
+        tracks.push(trackChunk([{ delta: 0, data: [0xff, 0x03, ...vlqStr('Chords')] }, ...notesToEvents(song.chords, tps)]));
+      }
+    }
+    if (song.drums && song.drums.length) {
+      // batería en el canal 10 (índice 9): Logic la dirige al kit de drums por defecto
+      tracks.push(trackChunk([{ delta: 0, data: [0xff, 0x03, ...vlqStr('Drums')] }, ...notesToEvents(song.drums, tps, 9)]));
     }
 
     const header = [...str4('MThd'), ...u32(6), ...u16(1), ...u16(tracks.length), ...u16(PPQ)];
     return new Uint8Array([...header, ...tracks.flat()]);
   }
 
-  const api = { generate, generateArrangement, generateScale, buildMidiFile, SCALES, STYLES, RHYTHMS, FIGURES, PURE_FIGURES, PROGRESSIONS, NOTE_NAMES, PPQ, STEPS_PER_BAR };
+  const api = { generate, generateArrangement, generateSection, generateScale, buildDrums, buildMidiFile, SECTION_DEFS, SCALES, STYLES, RHYTHMS, FIGURES, PURE_FIGURES, PROGRESSIONS, NOTE_NAMES, PPQ, STEPS_PER_BAR };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.TranceEngine = api;
 })(typeof self !== 'undefined' ? self : this);

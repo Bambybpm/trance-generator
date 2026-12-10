@@ -32,6 +32,15 @@ Además del modo Auto: Corcheas · Semicorcheas · Síncopa · Contratiempo — 
 ### Presets incluidos
 Combinaciones afinadas listas para usar como **chips** en la parte superior (un clic y listo): Uplifting clásico 138, Psytrance Hijaz 145, Escala corrida, Arpegio de escala, Progressive hipnótico, Lead sostenido emotivo, Canción uplifting completa, Gate psicodélico Hijazkar, Impro sobre escala, **Ácido oscuro (Frigio 145)** y **Raga nocturno (Bhairavi)**
 
+### Partes del track (Intro · Build · Drop · Break · Outro)
+En el grupo 🧩 Forma elige **Parte del track** y el motor genera solo esa sección,
+con el carácter real de esa parte: la Intro suena baja y suave, el Build sube de octava
+con un redoble final, el Drop pega fuerte y el Break respira sin bombo. Cada sección
+lleva su **batería generativa** (bombo four-on-floor, hats a contratiempo, palmas) en una
+pista MIDI en el canal 10, lista para sustituir por tu kit favorito. También puedes añadir
+la batería a cualquier melodía con la casilla "Batería en el MIDI" y exportarla sola con
+"⬇ Solo batería".
+
 ### Modo canción (40 compases)
 Selecciona **Canción (40)** en compases y el motor construye una estructura completa:
 **Intro – Build – Drop – Break – Build 2 – Drop 2**, con cambios de octava,

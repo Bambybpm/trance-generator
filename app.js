@@ -24,6 +24,7 @@
     bpm: 138, density: 0.7, seed: 1234, includeChords: true,
     progressionId: 'auto', progression: null, rhythm: 'auto',
     mode: 'melody', figure: 'updown',
+    section: 'none', includeDrums: false,
   };
 
   const BUILT_INS = [
@@ -101,6 +102,8 @@
       density: +$('density').value / 100,
       seed: +$('seed').value || 1,
       includeChords: $('includeChords').checked,
+      section: $('section').value,
+      includeDrums: $('includeDrums').checked,
       progressionId: $('progPreset').value,
       progression: $('progPreset').value === 'custom' ? customProg : null,
     };
@@ -122,6 +125,8 @@
     $('densVal').textContent = Math.round(o.density * 100) + '%';
     $('seed').value = o.seed;
     $('includeChords').checked = o.includeChords;
+    $('section').value = o.section || 'none';
+    $('includeDrums').checked = !!o.includeDrums;
     if (o.progression) {
       customProg = o.progression.slice();
       $('progPreset').value = 'custom';
@@ -140,6 +145,8 @@
     p.set('b', o.bars); p.set('oc', o.octave); p.set('bpm', o.bpm);
     p.set('d', Math.round(o.density * 100)); p.set('s', o.seed);
     p.set('ch', o.includeChords ? 1 : 0);
+    if (o.section && o.section !== 'none') p.set('sec', o.section);
+    if (o.includeDrums) p.set('dr', 1);
     if (o.progression) p.set('pg', o.progression.join(','));
     else if (o.progressionId !== 'auto') p.set('pi', o.progressionId);
     return p.toString();
@@ -162,6 +169,8 @@
         density: clampInt(p.get('d'), 20, 100, 70) / 100,
         seed: clampInt(p.get('s'), 1, 999999, 1234),
         includeChords: p.get('ch') !== '0',
+        section: E.SECTION_DEFS[p.get('sec')] ? p.get('sec') : 'none',
+        includeDrums: p.get('dr') === '1',
         progressionId: p.get('pi') || 'auto',
         progression: p.get('pg') ? p.get('pg').split(',').map((v) => clampInt(v, 0, 6, 0)) : null,
       };
@@ -222,19 +231,26 @@
     drawKnob(knobs.bpm); drawKnob(knobs.dens);
     syncModeTabs();
     lastUsedSeed = o.seed;
-    song = o.mode === 'scale'
-      ? E.generateScale(o)
-      : (o.bars === 40 ? E.generateArrangement(o) : E.generate(o));
+    if (o.mode === 'scale') {
+      song = E.generateScale(o);
+    } else if (o.section && o.section !== 'none') {
+      song = E.generateSection(o); // parte suelta: lleva su batería
+    } else {
+      song = o.bars === 40 ? E.generateArrangement(o) : E.generate(o);
+      if (o.includeDrums) {
+        song.drums = E.buildDrums({ seed: o.seed, bars: song.meta.bars, density: o.density });
+      }
+    }
     undoStack = [];
     $('undo').disabled = true;
     drawRoll();
-    ['export', 'exportLead', 'exportChords', 'exportVariations', 'exportBatch'].forEach((id) => $(id).disabled = false);
+    ['export', 'exportLead', 'exportChords', 'exportVariations', 'exportDrums', 'exportBatch'].forEach((id) => $(id).disabled = false);
     const m = song.meta;
     const progTxt = m.progression.join(' – ');
     const secTxt = m.arrangement ? ' · estructura <b>' + m.sections.map((s) => s.name).join(' – ') + '</b>' : '';
     $('meta').innerHTML =
       `<b>${m.key}</b> · progresión <b>${progTxt}</b> · forma <b>${m.form}</b>${secTxt} · ` +
-      `${m.bars} compases · ${song.notes.length} notas · BPM ${m.bpm} · melodía <b>#${melodyId(song.notes)}</b>`;
+      `${m.bars} compases · ${song.notes.length} notas · BPM ${m.bpm}${(song.drums && song.drums.length) ? ' · 🥁 batería' : ''} · melodía <b>#${melodyId(song.notes)}</b>`;
     stop();
     syncChordCells();
     saveLast();
@@ -318,7 +334,7 @@
     $('seed').value = Math.floor(Math.random() * 99999) + 1;
     generate();
   });
-  ['root', 'scale', 'style', 'rhythm', 'mode', 'figure', 'bars', 'octave', 'bpm', 'density', 'includeChords'].forEach((id) => {
+  ['root', 'scale', 'style', 'rhythm', 'mode', 'figure', 'bars', 'octave', 'bpm', 'density', 'includeChords', 'section', 'includeDrums'].forEach((id) => {
     $(id).addEventListener('change', () => {
       if (id === 'mode') $('figure').disabled = $('mode').value !== 'scale';
       generate();
@@ -348,6 +364,9 @@
   $('exportChords').addEventListener('click', () => exportStem('chords'));
   $('exportVariations').addEventListener('click', exportVariations);
   $('exportBatch').addEventListener('click', exportBatch);
+  $('exportDrums').addEventListener('click', () => {
+    downloadMidi({ notes: [], chords: [], drums: song.drums || [], meta: Object.assign({}, song.meta, { drumsOnly: true }) }, '-bateria');
+  });
 
   // ---------- Piano roll + edición ----------
   const roll = $('roll');
@@ -793,6 +812,6 @@
   refreshPresetList();
   generate();
   // indicador de versión: si no pone v8, el navegador tiene una copia vieja en caché
-  $('status').textContent = '✓ v12 cargada';
+  $('status').textContent = '✓ v13 cargada';
   setTimeout(() => { if (!$('status').textContent.startsWith('ℹ')) $('status').textContent = ''; }, 3000);
 })();
