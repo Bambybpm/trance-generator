@@ -278,16 +278,26 @@
     let dragging = false, startY = 0, startVal = 0;
     svg.addEventListener('pointerdown', (e) => {
       dragging = true; startY = e.clientY; startVal = +k.input.value;
-      e.preventDefault();
+      // sin preventDefault: cancelar pointerdown suprime los eventos de
+      // ratón de compatibilidad en Chrome y mata el doble clic
     });
-    svg.addEventListener('pointermove', (e) => {
+    // escuchar el movimiento en window: si el puntero sale del knob
+    // mientras arrastras, el control no se "atasca"
+    window.addEventListener('pointermove', (e) => {
       if (!dragging) return;
       const range = +k.input.max - +k.input.min;
-      let v = startVal + (startY - e.clientY) * range / 150;
+      let v = startVal + (startY - e.clientY) * range / 130;
       v = Math.max(+k.input.min, Math.min(+k.input.max, v));
       k.input.value = Math.round(v);
       drawKnob(k);
       k.input.dispatchEvent(new Event('input'));
+    });
+    // doble clic = volver al valor por defecto (como en Vital/Spire)
+    svg.addEventListener('dblclick', () => {
+      k.input.value = k.input.defaultValue;
+      drawKnob(k);
+      k.input.dispatchEvent(new Event('input'));
+      k.input.dispatchEvent(new Event('change'));
     });
     window.addEventListener('pointerup', () => {
       if (!dragging) return;
@@ -783,6 +793,6 @@
   refreshPresetList();
   generate();
   // indicador de versión: si no pone v8, el navegador tiene una copia vieja en caché
-  $('status').textContent = '✓ v11 cargada';
+  $('status').textContent = '✓ v12 cargada';
   setTimeout(() => { if (!$('status').textContent.startsWith('ℹ')) $('status').textContent = ''; }, 3000);
 })();
