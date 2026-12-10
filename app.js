@@ -230,6 +230,7 @@
   // ---------- Generación ----------
   function generate() {
     const o = opts();
+    const wasPlaying = playing; // se reanuda tras regenerar si estaba sonando con Loop
     drawKnob(knobs.bpm); drawKnob(knobs.dens);
     syncModeTabs();
     $('choirToneWrap').classList.toggle('hidden', $('mode').value !== 'coros');
@@ -259,6 +260,8 @@
     stop();
     syncChordCells();
     saveLast();
+    // con 🔁 Loop activo, los cambios se oyen al instante: reinicia con la nueva melodía
+    if (wasPlaying && $('loop').checked) play();
     history.replaceState(null, '', '#' + encodeOpts(opts()));
     // aviso: las figuras puras de escala son ejercicios fijos (no usan la semilla)
     clearTimeout(hintTimer);
@@ -720,7 +723,10 @@
     if (playRAF) cancelAnimationFrame(playRAF);
     playRAF = requestAnimationFrame(tick);
 
-    playTimer = setTimeout(stop, (song.meta.totalSteps * stepSec + 0.5) * 1000);
+    playTimer = setTimeout(() => {
+      // con 🔁 Loop activo, la reproducción se repite (y recoge los cambios hechos mientras sonaba)
+      if (playing && $('loop').checked) play(); else stop();
+    }, (song.meta.totalSteps * stepSec + 0.5) * 1000);
   }
 
   function stop() {
