@@ -163,6 +163,8 @@
       }
     } else if (style === 'scale-run' || style === 'scale-arp') {
       for (let s = 0; s < STEPS_PER_PHRASE; s++) {
+        // los tiempos fuertes siempre suenan; con poca densidad caen algunas semicorcheas sueltas
+        if (s % 4 !== 0 && s % 2 === 1 && rnd() > density + 0.45) continue;
         onsets.push({ step: s, len: 1, vel: s % 8 === 0 ? 1.0 : (s % 4 === 0 ? 0.85 : 0.7) });
       }
     } else if (style === 'gate') {
@@ -260,6 +262,8 @@
     let walk = 7 + Math.floor(rnd() * 3);
     let leapPending = 0;
     let phraseCache = null; // grados de la frase A, para Avar y ares
+    let runSpan = 13, runDir = 1, runStart = 0; // corrida de escala: estado por compás
+    let arpRot = 0;                             // arpegio de escala: rotación por compás
 
     for (let p = 0; p < nPhrases; p++) {
       const role = roles[p];
@@ -286,17 +290,24 @@
         let deg;
 
         if (o.style === 'scale-run') {
-          const dir = (bar % 2 === 0) ? 1 : -1;
-          const span = 13;
-          const idx = Math.round(((on.step % 16) * span) / 15);
-          const within = dir > 0 ? idx : span - idx;
-          const anchor = (on.step % 16 === 0) ? chDegs[0] : nearestChordDegree(walk, chDegs);
+          // la semilla decide extensión, dirección y nota de arranque de cada corrida
+          if (on.step % 16 === 0) {
+            runSpan = 11 + Math.floor(rnd() * 4);
+            runDir = (bar % 2 === 0) ? 1 : -1;
+            if (rnd() < 0.3) runDir = -runDir;
+            runStart = chDegs[Math.floor(rnd() * 3)];
+          }
+          const idx = Math.round(((on.step % 16) * runSpan) / 15);
+          const within = runDir > 0 ? idx : runSpan - idx;
+          const anchor = (on.step % 16 === 0) ? runStart : nearestChordDegree(walk, chDegs);
           deg = anchor + within - 6;
           walk = deg;
           if (strong) deg = nearestChordDegree(deg, chDegs);
         } else if (o.style === 'scale-arp') {
           const seq = [0, 1, 2, 3, 2, 1];
-          const i = seq[(on.step + p) % seq.length];
+          // la semilla rota el patrón del arpegio en cada compás
+          if (on.step % 16 === 0) arpRot = Math.floor(rnd() * seq.length);
+          const i = seq[(on.step + arpRot + p) % seq.length];
           deg = (i < 3) ? chDegs[i] : chDegs[0] + 7;
           if (strong) deg = nearestChordDegree(deg, chDegs);
           walk = deg;
