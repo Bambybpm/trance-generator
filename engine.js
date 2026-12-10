@@ -967,8 +967,8 @@
 
     const tracks = [tempoTrack];
     const leadEvents = [{ delta: 0, data: [0xff, 0x03, ...vlqStr('Lead')] }];
-    if (song.meta.style === 'acid') {
-      // portamento para el slide de 303 (respetado por Vital, Serum, Spire...)
+    if (song.meta.style === 'acid' || song.meta.style === 'cantadita') {
+      // portamento para el slide (303 y lead de mákina; respetado por Vital, Serum, Spire...)
       leadEvents.push({ delta: 0, data: [0xb0, 65, 127] }); // portamento on
       leadEvents.push({ delta: 0, data: [0xb0, 5, 40] });   // tiempo de portamento
     }

@@ -620,6 +620,7 @@
     master.gain.value = 0.5;
     master.connect(audio.destination);
 
+    let lastLeadFreq = null, lastLeadEnd = -99; // para el slide de la cantadita
     const playNote = (n, isChord, vocal) => {
       const t = t0 + n.start * stepSec;
       const d = Math.max(0.05, n.dur * stepSec);
@@ -631,18 +632,27 @@
       g.gain.exponentialRampToValueAtTime(0.0001, t + d);
       g.connect(master);
       const osc = audio.createOscillator();
-      osc.frequency.value = noteFreq(n.midi) * (vocal ? tone.scale : 1);
+      const freq = noteFreq(n.midi) * (vocal ? tone.scale : 1);
       if (vocal) {
+        osc.frequency.value = freq;
         // boca de coro: el oscilador pasa por los filtros de formante de la voz elegida
         osc.type = 'sawtooth';
-        tone.f.forEach((freq, i) => {
+        tone.f.forEach((freq2, i) => {
           const bp = audio.createBiquadFilter();
-          bp.type = 'bandpass'; bp.frequency.value = freq; bp.Q.value = 9 - i * 2;
+          bp.type = 'bandpass'; bp.frequency.value = freq2; bp.Q.value = 9 - i * 2;
           const fg = audio.createGain(); fg.gain.value = tone.gains[i];
           osc.connect(bp); bp.connect(fg); fg.connect(g);
         });
       } else {
         osc.type = isChord ? 'triangle' : 'sawtooth';
+        if (!isChord && song.meta.style === 'cantadita' && lastLeadFreq && n.start - lastLeadEnd <= 1) {
+          // slide de mákina: la nota entra deslizándose desde la anterior
+          osc.frequency.setValueAtTime(lastLeadFreq, t);
+          osc.frequency.exponentialRampToValueAtTime(freq, t + 0.07);
+        } else {
+          osc.frequency.value = freq;
+        }
+        if (!isChord) { lastLeadFreq = freq; lastLeadEnd = n.start + n.dur; }
         const filt = audio.createBiquadFilter();
         filt.type = 'lowpass';
         filt.frequency.setValueAtTime(isChord ? 900 : 3500, t);
