@@ -186,7 +186,8 @@
           const strong = s % 8 === 0;
           onsets.push({
             step: s,
-            len: last ? 3 + Math.floor(rnd() * 4) : 2, // última sílaba alargada (cadencia)
+            // fix v26: la nota no se sale de la frase (antes invadía la siguiente)
+            len: Math.min(last ? 3 + Math.floor(rnd() * 4) : 2, STEPS_PER_PHRASE - s),
             vel: strong ? 1.0 : (rnd() > 0.35 ? 0.8 : 0.65),
           });
           if (!last && rnd() < fillP) {
@@ -198,6 +199,9 @@
         }
         // respiro: solo se acorta con densidad alta
         s += Math.max(1, 3 + Math.floor(rnd() * 4) - shortRest);
+        // fix v26: el siguiente grupo de sílabas empieza en un tiempo fuerte del compás
+        // (antes podía caer en mitad de un tiempo y la frase sonaba descompasada)
+        s = Math.ceil(s / 4) * 4;
       }
     } else if (style === 'acid') {
       // ácido: semicorcheas constantes; la semilla coloca los acentos (estilo 303)
