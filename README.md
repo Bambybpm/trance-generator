@@ -29,7 +29,7 @@ El estilo **Cantadita (mákina)** genera frases melódicas con sílabas y respir
 Los estilos melódicos (Pluck, Lead sostenido, Progressive, Big room) usan un **motor de motivos**: componen una frase corta y la repiten transportada al acorde siguiente (secuencia), con una sola nota de variación, contraste de registro en la sección B y resolución final. Así las melodías enganchan en vez de sonar aleatorias.
 
 ### Ritmos predefinidos
-Además del modo Auto: Corcheas · Semicorcheas · Síncopa · Contratiempo — forzan la rejilla rítmica de los estilos de frase
+Además del modo Auto: Corcheas · Semicorcheas · Síncopa · Contratiempo. Desde v21 el selector afecta a **todos los estilos** (antes solo a Pluck, Lead sostenido y Progressive); con **Auto** cada estilo conserva su ritmo característico.
 
 ### Presets incluidos
 Combinaciones afinadas listas para usar como **chips** en la parte superior (un clic y listo): Uplifting clásico 138, Psytrance Hijaz 145, Escala corrida, Arpegio de escala, Progressive hipnótico, Lead sostenido emotivo, Canción uplifting completa, Gate psicodélico Hijazkar, Impro sobre escala, **Ácido oscuro (Frigio 145)** y **Raga nocturno (Bhairavi)**

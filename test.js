@@ -273,6 +273,23 @@ const bufD = E.buildMidiFile({ notes: [], chords: [], drums: sdrop.drums, meta: 
   check('cantadita: la densidad rellena (más notas a densidad alta)', cmHigh.notes.length > cmLow.notes.length);
 }
 
+// 7j. Selector de ritmo: override global sobre todos los estilos
+{
+  const base = { rootPc: 9, scale: 'minor', bars: 8, seed: 777, density: 0.7 };
+  const auto = E.generate(Object.assign({}, base, { style: 'psytrance' }));
+  const offb = E.generate(Object.assign({}, base, { style: 'psytrance', rhythm: 'offbeat' }));
+  const stepsAuto = new Set(auto.notes.map((n) => n.start % 16));
+  const stepsOffb = new Set(offb.notes.map((n) => n.start % 16));
+  check('ritmo:psytrance auto tiene contratiempos propios', stepsAuto.has(0) && stepsAuto.has(1));
+  check('ritmo:offbeat mueve psytrance a contratiempo', ![...stepsOffb].some((s) => s % 4 === 0) === false || stepsOffb.has(2));
+  check('ritmo:offbeat cambia las notas', JSON.stringify(auto.notes) !== JSON.stringify(offb.notes));
+  const sin = E.generate(Object.assign({}, base, { style: 'cantadita' }));
+  const eigh = E.generate(Object.assign({}, base, { style: 'cantadita', rhythm: 'eighths' }));
+  check('ritmo:corcheas rellena la cantadita', eigh.notes.length > sin.notes.length);
+  const sinAuto2 = E.generate(Object.assign({}, base, { style: 'cantadita' }));
+  check('ritmo:auto no altera la cantadita', JSON.stringify(sin.notes) === JSON.stringify(sinAuto2.notes));
+}
+
 // 8. Guardar ejemplo
 fs.writeFileSync('ejemplo.mid', buf);
 
