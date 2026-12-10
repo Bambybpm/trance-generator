@@ -7,7 +7,7 @@
 <script>
   // Si publico una versión nueva, fuerza una recarga limpia una sola vez
   (function () {
-    var APP_VERSION = 10;
+    var APP_VERSION = 11;
     try {
       if (localStorage.getItem('tg-version') !== String(APP_VERSION)) {
         localStorage.setItem('tg-version', String(APP_VERSION));
@@ -22,6 +22,7 @@
   :root {
     --bg: #0b0e17; --panel: #131829; --panel2: #1a2138; --line: #26304f;
     --text: #e6ebff; --dim: #8a94b8; --accent: #7c5cff; --accent2: #00d4ff;
+    --amber: #ffb347; --red: #ff5f7e;
   }
   * { box-sizing: border-box; margin: 0; padding: 0; }
   body {
@@ -29,7 +30,7 @@
     color: var(--text); font-family: 'Segoe UI', system-ui, sans-serif;
     min-height: 100vh; display: flex; justify-content: center; padding: 24px;
   }
-  .app { width: 100%; max-width: 960px; }
+  .app { width: 100%; max-width: 980px; }
   header { display: flex; align-items: baseline; gap: 12px; margin-bottom: 18px; flex-wrap: wrap; }
   h1 { font-size: 22px; letter-spacing: 0.5px; }
   h1 span { color: var(--accent2); }
@@ -78,6 +79,59 @@
   .chordcell { width: 110px; }
   footer { color: var(--dim); font-size: 12px; margin-top: 8px; text-align: center; }
   footer code { color: var(--accent2); }
+
+  /* --- v11: chips de preset --- */
+  .chips { display: flex; gap: 8px; flex-wrap: wrap; }
+  .chip {
+    background: var(--panel2); border: 1px solid var(--line); border-radius: 999px;
+    padding: 7px 14px; font-size: 13px; cursor: pointer; transition: 0.15s;
+  }
+  .chip:hover { border-color: var(--accent2); color: var(--accent2); }
+
+  /* --- v11: pestañas de modo --- */
+  .tabs { display: flex; gap: 8px; margin-bottom: 14px; }
+  .tabbtn {
+    border-radius: 999px; padding: 8px 18px; font-size: 14px; font-weight: 600;
+    background: var(--panel2); color: var(--dim);
+  }
+  .tabbtn.active {
+    background: linear-gradient(135deg, var(--accent), #5a3ee8); color: #fff; border-color: transparent;
+  }
+  .hidden { display: none !important; }
+
+  /* --- v11: grupos --- */
+  .groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; }
+  .group {
+    background: var(--panel2); border: 1px solid var(--line); border-radius: 12px; padding: 12px;
+  }
+  .group > label { margin-bottom: 10px; color: var(--accent2); }
+
+  /* --- v11: knobs --- */
+  .knobrow { display: flex; gap: 26px; margin-top: 16px; flex-wrap: wrap; }
+  .knob { width: 80px; user-select: none; text-align: center; }
+  .knob svg { display: block; cursor: ns-resize; touch-action: none; }
+  .knob-body { fill: #232c4d; stroke: #3a4570; stroke-width: 2; }
+  .knob-track { fill: none; stroke: #26304f; stroke-width: 7; stroke-linecap: round; }
+  .knob-arc { fill: none; stroke: var(--accent2); stroke-width: 7; stroke-linecap: round;
+    filter: drop-shadow(0 0 4px rgba(0, 212, 255, 0.55)); }
+  .knob-mark { stroke: #e6ebff; stroke-width: 2.5; stroke-linecap: round; }
+  .knob-val { font-size: 14px; color: var(--accent2); font-weight: 600; margin-top: -66px; margin-bottom: 40px; }
+  .knob-label { font-size: 11px; text-transform: uppercase; letter-spacing: 1px; color: var(--dim); }
+
+  /* --- v11: menú exportar --- */
+  .dropdown { position: relative; }
+  .dropdown summary { list-style: none; }
+  .dropdown summary::-webkit-details-marker { display: none; }
+  .dropdown-menu {
+    position: absolute; top: calc(100% + 6px); left: 0; z-index: 30;
+    background: var(--panel2); border: 1px solid var(--line); border-radius: 10px;
+    padding: 8px; display: flex; flex-direction: column; gap: 6px; min-width: 230px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  }
+  .dropdown-menu button { text-align: left; border: none; background: transparent; }
+  .dropdown-menu button:hover { background: var(--panel); }
+  .menurow { display: flex; gap: 6px; align-items: center; padding: 4px 6px 0; border-top: 1px solid var(--line); }
+  .menurow select { width: auto; padding: 5px 8px; font-size: 13px; }
 </style>
 </head>
 <body>
@@ -88,74 +142,97 @@
   </header>
 
   <div class="panel">
-    <h2>Generación</h2>
-    <div class="grid">
-      <div>
-        <label>Modo</label>
-        <select id="mode"></select>
-      </div>
-      <div>
-        <label>Figura de escala</label>
-        <select id="figure" disabled></select>
-      </div>
-      <div>
-        <label>Tonalidad</label>
+    <h2>⭐ Elige un punto de partida</h2>
+    <div class="chips" id="presetChips"></div>
+    <div class="presetsrow" style="margin-top:12px">
+      <select id="presetList"><option value="">— Cargar preset —</option></select>
+      <button id="copyLink">🔗 Copiar enlace</button>
+      <input type="text" id="presetName" placeholder="Nombre del preset">
+      <button id="savePreset">💾 Guardar</button>
+      <button id="deletePreset">🗑 Borrar</button>
+      <button id="undo" disabled>↩ Deshacer</button>
+    </div>
+  </div>
+
+  <div class="panel">
+    <h2>🎛 Estudio</h2>
+    <div class="tabs" id="modeTabs">
+      <button class="tabbtn active" data-mode="melody">🎵 Melodía</button>
+      <button class="tabbtn" data-mode="scale">🎼 Escala</button>
+    </div>
+    <div class="row" style="margin-bottom:14px">
+      <select id="mode" class="hidden"></select>
+      <select id="figure" disabled style="max-width:260px"></select>
+    </div>
+    <div class="groups">
+      <div class="group">
+        <label>🌍 Tono</label>
+        <label style="text-transform:none;letter-spacing:0">Tonalidad</label>
         <select id="root"></select>
-      </div>
-      <div>
-        <label>Escala</label>
+        <label style="text-transform:none;letter-spacing:0;margin-top:8px">Escala</label>
         <select id="scale"></select>
-      </div>
-      <div>
-        <label>Estilo</label>
-        <select id="style"></select>
-      </div>
-      <div>
-        <label>Ritmo</label>
-        <select id="rhythm"></select>
-      </div>
-      <div>
-        <label>Compases</label>
-        <select id="bars">
-          <option value="4">4</option>
-          <option value="8" selected>8</option>
-          <option value="16">16</option>
-          <option value="40">Canción (40)</option>
-        </select>
-      </div>
-      <div>
-        <label>Octava</label>
+        <label style="text-transform:none;letter-spacing:0;margin-top:8px">Octava</label>
         <select id="octave">
           <option value="-1">-1 (grave)</option>
           <option value="0" selected>0</option>
           <option value="1">+1 (agudo)</option>
         </select>
       </div>
-    </div>
-    <div class="grid" style="margin-top:14px">
-      <div>
-        <label>BPM <span class="val" id="bpmVal">138</span></label>
-        <div class="row"><input type="range" id="bpm" min="120" max="150" value="138"></div>
+      <div class="group">
+        <label>🎭 Carácter</label>
+        <label style="text-transform:none;letter-spacing:0">Estilo</label>
+        <select id="style"></select>
+        <label style="text-transform:none;letter-spacing:0;margin-top:8px">Ritmo</label>
+        <select id="rhythm"></select>
       </div>
-      <div>
-        <label>Densidad <span class="val" id="densVal">70%</span></label>
-        <div class="row"><input type="range" id="density" min="20" max="100" value="70"></div>
+      <div class="group">
+        <label>🧩 Forma</label>
+        <label style="text-transform:none;letter-spacing:0">Compases</label>
+        <select id="bars">
+          <option value="4">4</option>
+          <option value="8" selected>8</option>
+          <option value="16">16</option>
+          <option value="40">Canción (40)</option>
+        </select>
+        <label class="check" style="margin-top:12px"><input type="checkbox" id="includeChords" checked> Incluir acordes (pad + bajo)</label>
       </div>
-      <div>
-        <label>Semilla</label>
+      <div class="group">
+        <label>🎲 Azar</label>
+        <label style="text-transform:none;letter-spacing:0">Semilla</label>
         <div class="seedrow">
           <input type="number" id="seed" value="1234">
           <button id="randSeed" title="Semilla aleatoria">🎲</button>
         </div>
       </div>
     </div>
-    <div style="margin-top:14px" class="actions">
-      <label class="check"><input type="checkbox" id="includeChords" checked> Incluir acordes (pad + bajo)</label>
+    <div class="knobrow">
+      <div class="knob" id="bpmKnobWrap">
+        <svg id="bpmKnob" width="80" height="80" viewBox="0 0 80 80">
+          <circle class="knob-track" cx="40" cy="40" r="30" stroke-dasharray="141.4 188.5" transform="rotate(135 40 40)"></circle>
+          <path class="knob-arc" d=""></path>
+          <circle class="knob-body" cx="40" cy="40" r="22"></circle>
+          <line id="bpmKnobMark" class="knob-mark" x1="40" y1="40" x2="40" y2="16"></line>
+        </svg>
+        <div class="knob-val" id="bpmVal">138</div>
+        <div class="knob-label">BPM</div>
+      </div>
+      <div class="knob" id="densKnobWrap">
+        <svg id="densKnob" width="80" height="80" viewBox="0 0 80 80">
+          <circle class="knob-track" cx="40" cy="40" r="30" stroke-dasharray="141.4 188.5" transform="rotate(135 40 40)"></circle>
+          <path class="knob-arc" d=""></path>
+          <circle class="knob-body" cx="40" cy="40" r="22"></circle>
+          <line id="densKnobMark" class="knob-mark" x1="40" y1="40" x2="40" y2="16"></line>
+        </svg>
+        <div class="knob-val" id="densVal">70%</div>
+        <div class="knob-label">Densidad</div>
+      </div>
+      <input type="range" id="bpm" class="hidden" min="120" max="150" value="138">
+      <input type="range" id="density" class="hidden" min="20" max="100" value="70">
     </div>
   </div>
 
   <div class="panel">
-    <h2>Progresión de acordes</h2>
+    <h2>🧩 Forma &amp; progresión</h2>
     <div class="chordrow">
       <div class="chordcell">
         <label>Plantilla</label>
@@ -184,16 +261,23 @@
     <div class="actions">
       <button class="primary" id="gen">⚡ Generar melodía</button>
       <button id="play">▶ Reproducir</button>
-      <button class="export" id="export" disabled>⬇ Exportar MIDI</button>
-      <button id="exportLead" disabled>⬇ Solo lead</button>
-      <button id="exportChords" disabled>⬇ Solo acordes</button>
-      <button id="exportVariations" disabled>🎁 4 variaciones</button>
-      <button id="exportBatch" disabled>⚡ Exportar lote</button>
-      <select id="batchCount" style="width:auto">
-        <option value="5">5</option>
-        <option value="10" selected>10</option>
-        <option value="20">20</option>
-      </select>
+      <details class="dropdown" id="exportMenu">
+        <summary class="export">⬇ Exportar ▾</summary>
+        <div class="dropdown-menu">
+          <button id="export" disabled>⬇ MIDI completo</button>
+          <button id="exportLead" disabled>⬇ Solo lead</button>
+          <button id="exportChords" disabled>⬇ Solo acordes</button>
+          <button id="exportVariations" disabled>🎁 4 variaciones</button>
+          <div class="menurow">
+            <button id="exportBatch" disabled>⚡ Lote</button>
+            <select id="batchCount">
+              <option value="5">5</option>
+              <option value="10" selected>10</option>
+              <option value="20">20</option>
+            </select>
+          </div>
+        </div>
+      </details>
       <span class="status" id="status"></span>
     </div>
     <canvas id="roll" width="920" height="260"></canvas>
@@ -201,22 +285,10 @@
     <div class="meta" id="meta"></div>
   </div>
 
-  <div class="panel">
-    <h2>Presets</h2>
-    <div class="presetsrow">
-      <button id="copyLink">🔗 Copiar enlace</button>
-      <input type="text" id="presetName" placeholder="Nombre del preset">
-      <button id="savePreset">💾 Guardar</button>
-      <select id="presetList"><option value="">— Cargar preset —</option></select>
-      <button id="deletePreset">🗑 Borrar</button>
-      <button id="undo" disabled>↩ Deshacer</button>
-    </div>
-  </div>
-
-  <footer>El archivo <code>.mid</code> se puede arrastrar directamente a una pista de Logic Pro, Ableton, FL Studio, etc. · <span id="version">v10</span></footer>
+  <footer>El archivo <code>.mid</code> se puede arrastrar directamente a una pista de Logic Pro, Ableton, FL Studio, etc. · <span id="version">v11</span></footer>
 </div>
 
-<script src="engine.js?v=10"></script>
-<script src="app.js?v=10"></script>
+<script src="engine.js?v=11"></script>
+<script src="app.js?v=11"></script>
 </body>
 </html>
