@@ -159,7 +159,7 @@
     ],
   };
 
-  function buildRhythm(style, density, rnd, role, variantIdx, rhythmOpt) {
+  function buildRhythm(style, density, rnd, role, variantIdx, rhythmOpt, sustain) {
     const onsets = [];
     // patrones del selector de ritmo (los 3 estilos de rejilla lo aplican con su propia lógica;
     // el resto de estilos lo reciben como override global al final de la función)
@@ -274,10 +274,17 @@
         }
       }
     }
+    // notas largas (sostenido): estira las duraciones estilo "lead sostenido" en cualquier estilo,
+    // sin solapar con la nota siguiente (en corridas rápidas no hay hueco y quedan igual)
+    if (sustain) {
+      for (let i = 0; i < onsets.length; i++) {
+        const next = i + 1 < onsets.length ? onsets[i + 1].step : onsets[i].step + 16;
+        const gap = next - onsets[i].step;
+        onsets[i].len = Math.min(gap, onsets[i].step % 16 === 0 ? 8 : 4);
+      }
+    }
     return onsets;
   }
-
-  // ---- Generador principal ----
   // opts: { rootPc, scale, bpm, bars, style, density, octave, seed,
   //         includeChords, progressionId, progression (array custom de 4 grados) }
   function generate(opts) {
@@ -285,7 +292,7 @@
       rootPc: 9, scale: 'minor', bpm: 138, bars: 8,
       style: 'pluck-melody', density: 0.7, octave: 0,
       seed: 1, includeChords: true, progressionId: 'auto', progression: null,
-      rhythm: 'auto', mode: 'melody', figure: 'updown',
+      rhythm: 'auto', mode: 'melody', figure: 'updown', sustain: false,
     }, opts);
 
     if (o.mode === 'scale') return generateScale(o);
@@ -325,7 +332,7 @@
       const baseStep = p * STEPS_PER_PHRASE;
       // Avar repite el ritmo exacto de A (misma figura rítmica) para que el motivo se reconozca
       const variantIdx = (role === 'B') ? p + 1 : (role === 'Avar' ? p - 1 : p);
-      const rhythm = buildRhythm(o.style, o.density, rnd, role, variantIdx, o.rhythm);
+      const rhythm = buildRhythm(o.style, o.density, rnd, role, variantIdx, o.rhythm, o.sustain);
 
       const useArpPattern = o.style === 'uplifting-arp' || o.style === 'gate' || o.style === 'psytrance';
       let arpTones = null;
@@ -576,6 +583,7 @@
         bars,
         style: o.style,
         leadSlide: !!o.leadSlide,
+        sustain: !!o.sustain,
         totalSteps: bars * STEPS_PER_BAR,
         ppq: PPQ,
         ticksPerStep: TICKS_PER_STEP,

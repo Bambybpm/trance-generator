@@ -24,7 +24,7 @@
     bpm: 138, density: 0.7, seed: 1234, includeChords: true,
     progressionId: 'auto', progression: null, rhythm: 'auto',
     mode: 'melody', figure: 'updown',
-    section: 'none', includeDrums: false, leadSlide: false,
+    section: 'none', includeDrums: false, leadSlide: false, sustain: false,
   };
 
   const BUILT_INS = [
@@ -107,6 +107,7 @@
       section: $('section').value,
       includeDrums: $('includeDrums').checked,
       leadSlide: $('leadSlide').checked,
+      sustain: $('sustain').checked,
       progressionId: $('progPreset').value,
       progression: $('progPreset').value === 'custom' ? customProg : null,
     };
@@ -131,6 +132,7 @@
     $('section').value = o.section || 'none';
     $('includeDrums').checked = !!o.includeDrums;
     $('leadSlide').checked = !!o.leadSlide;
+    $('sustain').checked = !!o.sustain;
     if (o.progression) {
       customProg = o.progression.slice();
       $('progPreset').value = 'custom';
@@ -152,6 +154,7 @@
     if (o.section && o.section !== 'none') p.set('sec', o.section);
     if (o.includeDrums) p.set('dr', 1);
     if (o.leadSlide) p.set('ls', 1);
+    if (o.sustain) p.set('su', 1);
     if (o.progression) p.set('pg', o.progression.join(','));
     else if (o.progressionId !== 'auto') p.set('pi', o.progressionId);
     return p.toString();
@@ -177,6 +180,7 @@
         section: E.SECTION_DEFS[p.get('sec')] ? p.get('sec') : 'none',
         includeDrums: p.get('dr') === '1',
         leadSlide: p.get('ls') === '1',
+        sustain: p.get('su') === '1',
         progressionId: p.get('pi') || 'auto',
         progression: p.get('pg') ? p.get('pg').split(',').map((v) => clampInt(v, 0, 6, 0)) : null,
       };
@@ -396,7 +400,7 @@
     $('seed').value = Math.floor(Math.random() * 99999) + 1;
     generate();
   });
-  ['root', 'scale', 'style', 'rhythm', 'mode', 'figure', 'bars', 'octave', 'bpm', 'density', 'includeChords', 'section', 'includeDrums', 'leadSlide'].forEach((id) => {
+  ['root', 'scale', 'style', 'rhythm', 'mode', 'figure', 'bars', 'octave', 'bpm', 'density', 'includeChords', 'section', 'includeDrums', 'leadSlide', 'sustain'].forEach((id) => {
     $(id).addEventListener('change', () => {
       if (id === 'mode') $('figure').disabled = $('mode').value !== 'scale';
       generate();
@@ -1027,6 +1031,6 @@
   refreshPresetList();
   generate();
   // indicador de versión: si no pone v8, el navegador tiene una copia vieja en caché
-  $('status').textContent = '✓ v21 cargada';
+  $('status').textContent = '✓ v23 cargada';
   setTimeout(() => { if (!$('status').textContent.startsWith('ℹ')) $('status').textContent = ''; }, 3000);
 })();

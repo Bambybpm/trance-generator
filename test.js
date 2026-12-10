@@ -290,6 +290,19 @@ const bufD = E.buildMidiFile({ notes: [], chords: [], drums: sdrop.drums, meta: 
   check('ritmo:auto no altera la cantadita', JSON.stringify(sin.notes) === JSON.stringify(sinAuto2.notes));
 }
 
+// 7k. Sostenido: notas largas en cualquier estilo
+{
+  const base = { rootPc: 9, scale: 'minor', bars: 8, seed: 555, density: 0.7 };
+  const a = E.generate(Object.assign({}, base, { style: 'big-room' }));
+  const b = E.generate(Object.assign({}, base, { style: 'big-room', sustain: true }));
+  const avg = (ns) => ns.reduce((t, n) => t + n.dur, 0) / ns.length;
+  check('sostenido: notas más largas en big-room', avg(b.notes) > avg(a.notes));
+  const c = E.generate(Object.assign({}, base, { style: 'big-room', sustain: true }));
+  check('sostenido: determinista', JSON.stringify(b.notes) === JSON.stringify(c.notes));
+  const d = E.generate(Object.assign({}, base, { style: 'pluck-melody', sustain: true }));
+  check('sostenido: notas más largas en pluck', avg(d.notes) > avg(E.generate(Object.assign({}, base, { style: 'pluck-melody' })).notes));
+}
+
 // 8. Guardar ejemplo
 fs.writeFileSync('ejemplo.mid', buf);
 
