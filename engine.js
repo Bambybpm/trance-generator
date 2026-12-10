@@ -37,7 +37,10 @@
     updown: 'Subir y bajar',
     arp: 'Arpegio',
     variation: 'Variación (ciclo de 4 compases)',
+    impro: 'Impro (varía con la semilla)',
   };
+  // figuras que son ejercicios fijos: no dependen de la semilla
+  const PURE_FIGURES = ['up', 'down', 'updown', 'arp'];
 
   const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 
@@ -434,11 +437,16 @@
     const notes = [];
     const chords = [];
     const figure = FIGURES[o.figure] ? o.figure : 'updown';
+    const rnd = mulberry32(o.seed | 0);
 
     const eighth = (i, d, len) => ({ step: i * 2, deg: d, len: len || 2 });
     const up = [0, 1, 2, 3, 4, 5, 6, 7].map((d, i) => eighth(i, d));
     const down = [7, 6, 5, 4, 3, 2, 1, 0].map((d, i) => eighth(i, d));
     const arpSeq = [0, 2, 4, 7, 4, 2, 0, 2].map((d, i) => eighth(i, d));
+
+    // estado de la improvisación (persiste entre compases)
+    let walkDeg = 0;
+    let walkDir = 1;
 
     for (let bar = 0; bar < bars; bar++) {
       const barStart = bar * STEPS_PER_BAR;
@@ -447,6 +455,22 @@
       else if (figure === 'down') seq = down;
       else if (figure === 'updown') seq = (bar % 2 === 0) ? up : down;
       else if (figure === 'arp') seq = arpSeq;
+      else if (figure === 'impro') {
+        // improvisación con la semilla: paseo por la escala con giros de
+        // dirección, saltos ocasionales de octava y velocidades con matiz
+        seq = [];
+        for (let s = 0; s < STEPS_PER_BAR; s++) {
+          if (s > 0) {
+            const r = rnd();
+            if (r < 0.28) walkDir = -walkDir;
+            else if (r > 0.94) walkDeg += 7 * walkDir;
+            else walkDeg += walkDir * (rnd() < 0.15 ? 2 : 1);
+            if (walkDeg > 14) { walkDeg = 14; walkDir = -1; }
+            if (walkDeg < 0) { walkDeg = 0; walkDir = 1; }
+          }
+          seq.push({ step: s, deg: walkDeg, len: 1 });
+        }
+      }
       else {
         // variación: ciclo de 4 compases (subir, bajar, arpegio, remate)
         const m = bar % 4;
@@ -460,6 +484,7 @@
         const strong = (s.step % 4) === 0;
         let vel = strong ? 96 : 78;
         if (s.step === 0) vel = 102;
+        if (figure === 'impro') vel = clamp(vel + Math.round((rnd() - 0.5) * 16), 40, 127);
         notes.push({ start: barStart + s.step, dur: s.len, midi: degAt(s.deg), vel });
       }
 
@@ -665,7 +690,7 @@
     return new Uint8Array([...header, ...tracks.flat()]);
   }
 
-  const api = { generate, generateArrangement, generateScale, buildMidiFile, SCALES, STYLES, RHYTHMS, FIGURES, PROGRESSIONS, NOTE_NAMES, PPQ, STEPS_PER_BAR };
+  const api = { generate, generateArrangement, generateScale, buildMidiFile, SCALES, STYLES, RHYTHMS, FIGURES, PURE_FIGURES, PROGRESSIONS, NOTE_NAMES, PPQ, STEPS_PER_BAR };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.TranceEngine = api;
 })(typeof self !== 'undefined' ? self : this);

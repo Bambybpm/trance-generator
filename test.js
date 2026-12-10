@@ -132,6 +132,24 @@ check('note-ons = notas', noteOns === expectedNotes);
 check('note-offs = note-ons', noteOffs === noteOns);
 check('evento de tempo presente', tempoFound);
 
+// 7b. Modo escala: figura Impro depende de la semilla; figuras puras son fijas
+const scBase = { rootPc: 9, scale: 'hijaz', bpm: 145, bars: 8, mode: 'scale', rhythm: 'auto', includeChords: true };
+const nix = (s) => E.generateScale(Object.assign({}, scBase, { figure: 'impro', seed: s })).notes.map(n => n.start + ':' + n.midi + ':' + n.vel).join(',');
+check('impro: semillas distintas → melodías distintas', nix(111) !== nix(222));
+check('impro: misma semilla → misma melodía', nix(111) === nix(111));
+const improSong = E.generateScale(Object.assign({}, scBase, { figure: 'impro', seed: 111 }));
+check('impro: genera notas', improSong.notes.length > 0);
+check('impro: rango MIDI válido', improSong.notes.every(n => n.midi >= 21 && n.midi <= 108));
+check('impro: velocidades válidas', improSong.notes.every(n => n.vel >= 1 && n.vel <= 127));
+const hijazSteps = E.SCALES.hijaz.steps;
+check('impro: notas dentro de la escala', improSong.notes.every(n => hijazSteps.includes((((n.midi - 60 - 9) % 12) + 12) % 12)));
+for (const f of E.PURE_FIGURES) {
+  const px = (s) => E.generateScale(Object.assign({}, scBase, { figure: f, seed: s })).notes.map(n => n.start + ':' + n.midi).join(',');
+  check(`figura pura ${f} es fija (no cambia con la semilla)`, px(1) === px(2));
+}
+const varSong = E.generateScale(Object.assign({}, scBase, { figure: 'variation', seed: 5 }));
+check('variación: genera notas', varSong.notes.length > 0);
+
 // 8. Guardar ejemplo
 fs.writeFileSync('ejemplo.mid', buf);
 
