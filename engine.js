@@ -174,8 +174,11 @@
 
     if (style === 'cantadita') {
       // cantadita de mákina: grupos de "sílabas" con respiros (frase vocal cantada)
-      // la densidad rellena: notas de paso en semicorcheas y respiros más cortos
+      // fix v25: la frase base es la de v17 (la que enganchaba) hasta el 75% de densidad;
+      // el relleno (semicorcheas de paso + respiros más cortos) solo entra por encima
       let s = 0;
+      const fillP = Math.max(0, (density - 0.75) * 2.2);  // 0% hasta el 75%, ~44% al 95%
+      const shortRest = Math.max(0, Math.round((density - 0.75) * 8));
       while (s < STEPS_PER_PHRASE) {
         const syl = 1 + Math.floor(rnd() * 3); // 1-3 notas por grupo
         for (let i = 0; i < syl && s < STEPS_PER_PHRASE; i++) {
@@ -186,15 +189,15 @@
             len: last ? 3 + Math.floor(rnd() * 4) : 2, // última sílaba alargada (cadencia)
             vel: strong ? 1.0 : (rnd() > 0.35 ? 0.8 : 0.65),
           });
-          if (!last && rnd() < density * 0.55) {
-            // nota de paso en semicorchea (relleno con densidad alta)
+          if (!last && rnd() < fillP) {
+            // nota de paso en semicorchea (relleno solo con densidad alta)
             onsets.push({ step: s + 1, len: 1, vel: 0.55 + rnd() * 0.15 });
             s += 1;
           }
           s += 2 + (rnd() > 0.7 ? 1 : 0); // corcheas (alguna de 3)
         }
-        // respiro: se acorta con densidad alta
-        s += Math.max(1, 3 + Math.floor(rnd() * 4) - Math.round(density * 3));
+        // respiro: solo se acorta con densidad alta
+        s += Math.max(1, 3 + Math.floor(rnd() * 4) - shortRest);
       }
     } else if (style === 'acid') {
       // ácido: semicorcheas constantes; la semilla coloca los acentos (estilo 303)
@@ -318,7 +321,7 @@
     const low = 12 * (5 + o.octave);
     const high = 12 * (6 + o.octave) + 11;
 
-    const notes = [];
+    let notes = [];
     const chords = [];
 
     // Estado del contorno melódico (grados de la escala)
@@ -556,10 +559,13 @@
       }
     }
 
-    // cierre: nota larga de la tónica en el último compás
+    // cierre: nota larga de la tónica en el último compás. Si la frase ya dejó una nota
+    // en ese paso (fix v25: pasa con la cantadita de v17), la sustituye para no duplicar
     const lastBarStart = (bars - 1) * STEPS_PER_BAR;
+    const cierreStart = lastBarStart + 12;
+    notes = notes.filter((n) => n.start !== cierreStart);
     notes.push({
-      start: lastBarStart + 12,
+      start: cierreStart,
       dur: 4,
       midi: fitRange(midiOfDegree(o.rootPc, steps, 0) + 12 * o.octave, low, high),
       vel: 108,
