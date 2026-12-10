@@ -39,6 +39,7 @@
     { name: '⭐ Impro sobre escala (Hijaz)', o: { mode: 'scale', figure: 'impro', scale: 'hijaz', bpm: 145, bars: 8 } },
     { name: '⭐ Ácido oscuro (Frigio 145)', o: { style: 'acid', scale: 'phrygian', octave: -1, bpm: 145, bars: 8, density: 0.85, progressionId: 'tensa' } },
     { name: '⭐ Raga nocturno (Bhairavi)', o: { scale: 'bhairavi', style: 'pluck-melody', bpm: 140, bars: 8, density: 0.6, progressionId: 'tensa' } },
+    { name: '⭐ Cantadita mákina (140)', o: { style: 'cantadita', scale: 'minor', bpm: 140, bars: 8, density: 0.7, progressionId: 'epica' } },
   ];
 
   // ---------- Inicialización de controles ----------
@@ -334,6 +335,49 @@
 
   $('bpm').addEventListener('input', () => { $('bpmVal').textContent = $('bpm').value; drawKnob(knobs.bpm); });
   $('density').addEventListener('input', () => { $('densVal').textContent = $('density').value + '%'; drawKnob(knobs.dens); });
+  // ---------- 🎲 Sorpréndeme: combos afinados al azar ----------
+  const SURPRISE_STYLES = {
+    'uplifting-arp': { bpm: [136, 142], oct: [0], dens: [0.6, 0.85] },
+    'pluck-melody': { bpm: [136, 145], oct: [0, 1], dens: [0.55, 0.8] },
+    'sustained-lead': { bpm: [132, 140], oct: [0, 1], dens: [0.5, 0.75] },
+    'gate': { bpm: [138, 145], oct: [0, 1], dens: [0.6, 0.85] },
+    'big-room': { bpm: [126, 130], oct: [0, 1], dens: [0.6, 0.85] },
+    'psytrance': { bpm: [143, 148], oct: [0, 1], dens: [0.6, 0.9] },
+    'progressive': { bpm: [126, 132], oct: [0], dens: [0.55, 0.8] },
+    'scale-run': { bpm: [140, 148], oct: [0, 1], dens: [0.6, 0.85] },
+    'scale-arp': { bpm: [140, 148], oct: [0, 1], dens: [0.6, 0.9] },
+    'acid': { bpm: [143, 150], oct: [-1, 0], dens: [0.75, 0.95] },
+    'cantadita': { bpm: [135, 143], oct: [0, 1], dens: [0.6, 0.85] },
+  };
+  const ri = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
+  $('surprise').addEventListener('click', () => {
+    const styleKeys = Object.keys(SURPRISE_STYLES);
+    const style = styleKeys[Math.floor(Math.random() * styleKeys.length)];
+    const m = SURPRISE_STYLES[style];
+    const scaleKeys = Object.keys(E.SCALES);
+    const scale = scaleKeys[Math.floor(Math.random() * scaleKeys.length)];
+    const progIds = ['auto', 'clasica', 'epica', 'emocional', 'ascendente', 'tensa'];
+    const bpm = ri(m.bpm[0], m.bpm[1]);
+    applyOpts({
+      mode: 'melody',
+      section: 'none',
+      style,
+      scale,
+      rootPc: ri(0, 11),
+      bpm,
+      octave: m.oct[Math.floor(Math.random() * m.oct.length)],
+      density: m.dens[0] + Math.random() * (m.dens[1] - m.dens[0]),
+      bars: [8, 8, 8, 16][Math.floor(Math.random() * 4)],
+      seed: ri(1, 999999),
+      includeDrums: Math.random() > 0.5,
+      figure: 'updown',
+      rhythm: 'auto',
+      progressionId: progIds[Math.floor(Math.random() * progIds.length)],
+    });
+    generate();
+    $('status').textContent = '🎲 ' + E.STYLES[style] + ' · ' + E.SCALES[scale].name + ' · ' + bpm + ' BPM';
+  });
+
   // ↺ Reset: configuración de fábrica (no borra presets guardados)
   $('resetAll').addEventListener('click', () => {
     applyOpts(Object.assign({}, DEFAULTS));
@@ -612,21 +656,47 @@
     song.notes.forEach((n) => playNote(n, false, vocal));
     song.chords.forEach((n) => playNote(n, true, vocal));
 
-    // bombo sintetizado en la escucha (se puede mutear con la casilla 🥁)
+    // batería sintetizada en la escucha (se puede mutear con la casilla 🥁)
     if (song.drums && song.drums.length && $('drumPlayback').checked) {
-      song.drums.filter((n) => n.midi === 36).forEach((n) => {
+      let noiseBuf = null;
+      const getNoise = () => {
+        if (!noiseBuf) {
+          noiseBuf = audio.createBuffer(1, Math.floor(audio.sampleRate * 0.3), audio.sampleRate);
+          const d = noiseBuf.getChannelData(0);
+          for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+        }
+        return noiseBuf;
+      };
+      song.drums.forEach((n) => {
         const t = t0 + n.start * stepSec;
-        const osc = audio.createOscillator();
-        osc.type = 'sine';
-        osc.frequency.setValueAtTime(150, t);
-        osc.frequency.exponentialRampToValueAtTime(45, t + 0.12);
-        const g = audio.createGain();
-        const v = (n.vel / 127) * 0.9;
-        g.gain.setValueAtTime(0.0001, t);
-        g.gain.exponentialRampToValueAtTime(v, t + 0.005);
-        g.gain.exponentialRampToValueAtTime(0.0001, t + 0.3);
-        osc.connect(g); g.connect(master);
-        osc.start(t); osc.stop(t + 0.35);
+        if (n.midi === 36) {
+          // bombo: caída de tono
+          const osc = audio.createOscillator();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(150, t);
+          osc.frequency.exponentialRampToValueAtTime(45, t + 0.12);
+          const g = audio.createGain();
+          const v = (n.vel / 127) * 0.9;
+          g.gain.setValueAtTime(0.0001, t);
+          g.gain.exponentialRampToValueAtTime(v, t + 0.005);
+          g.gain.exponentialRampToValueAtTime(0.0001, t + 0.3);
+          osc.connect(g); g.connect(master);
+          osc.start(t); osc.stop(t + 0.35);
+        } else {
+          // hats y palmas: ráfagas de ruido filtrado
+          const src = audio.createBufferSource();
+          src.buffer = getNoise();
+          const f = audio.createBiquadFilter();
+          f.type = 'highpass';
+          f.frequency.value = n.midi === 42 ? 7000 : (n.midi === 46 ? 5500 : 1400);
+          const g = audio.createGain();
+          const v = (n.vel / 127) * (n.midi === 39 ? 0.45 : 0.22);
+          const dec = n.midi === 46 ? 0.16 : (n.midi === 39 ? 0.1 : 0.05);
+          g.gain.setValueAtTime(v, t);
+          g.gain.exponentialRampToValueAtTime(0.0001, t + dec);
+          src.connect(f); f.connect(g); g.connect(master);
+          src.start(t); src.stop(t + dec + 0.02);
+        }
       });
     }
 

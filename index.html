@@ -7,7 +7,7 @@
 <script>
   // Si publico una versión nueva, fuerza una recarga limpia una sola vez
   (function () {
-    var APP_VERSION = 16;
+    var APP_VERSION = 17;
     try {
       if (localStorage.getItem('tg-version') !== String(APP_VERSION)) {
         localStorage.setItem('tg-version', String(APP_VERSION));
@@ -280,6 +280,7 @@
     <div class="actions">
       <button class="primary" id="gen">⚡ Generar melodía</button>
       <button id="resetAll" title="Volver a la configuración de fábrica">↺ Reset</button>
+      <button id="surprise" title="Combo afinado al azar">🎲 Sorpréndeme</button>
       <button id="play">▶ Reproducir</button>
       <label class="check"><input type="checkbox" id="drumPlayback" checked> 🥁 bombo en la escucha</label>
       <details class="dropdown" id="exportMenu">
@@ -308,10 +309,10 @@
     <div class="meta" id="meta"></div>
   </div>
 
-  <footer>El archivo <code>.mid</code> se puede arrastrar directamente a una pista de Logic Pro, Ableton, FL Studio, etc. · <span id="version">v16</span></footer>
+  <footer>El archivo <code>.mid</code> se puede arrastrar directamente a una pista de Logic Pro, Ableton, FL Studio, etc. · <span id="version">v17</span></footer>
 </div>
 
-<script src="engine.js?v=16"></script>
-<script src="app.js?v=16"></script>
+<script src="engine.js?v=17"></script>
+<script src="app.js?v=17"></script>
 </body>
 </html>
