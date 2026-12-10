@@ -850,6 +850,53 @@
     };
   }
 
+  // ---- Coros SATB (v14) ----
+  // Soprano = la melodía del motor (plegada a registro de soprano);
+  // Contralto/Tenor/Bajo = notas del acorde de cada compás con registro de coro.
+  function foldRange(m, lo, hi) {
+    let guard = 0;
+    while ((m > hi || m < lo) && guard++ < 24) { if (m > hi) m -= 12; else m += 12; }
+    return m;
+  }
+  function generateChoir(opts) {
+    const o = Object.assign({
+      rootPc: 9, scale: 'minor', bpm: 138, style: 'pluck-melody',
+      density: 0.7, octave: 0, seed: 1, includeChords: true,
+      progressionId: 'auto', progression: null,
+    }, opts);
+    const bars = Math.max(2, Math.min(40, o.bars | 0));
+    const base = generate(Object.assign({}, o, { bars }));
+
+    const S = base.notes
+      .filter((n) => n.vel !== 108)
+      .map((n) => ({ start: n.start, dur: n.dur, midi: clamp(foldRange(n.midi, 65, 84), 21, 108), vel: Math.min(112, n.vel) }));
+
+    const A = [], T = [], B = [];
+    for (let b = 0; b < bars; b++) {
+      const from = b * STEPS_PER_BAR;
+      const chord = [...new Set(base.chords.filter((n) => n.start >= from && n.start < from + STEPS_PER_BAR).map((n) => n.midi))].sort((x, y) => x - y);
+      if (!chord.length) continue;
+      const low = chord[0];
+      const mid = chord.length > 2 ? chord[1] : chord[0];
+      const top = chord[chord.length - 1];
+      A.push({ start: from, dur: STEPS_PER_BAR, midi: clamp(foldRange(top, 55, 74), 21, 108), vel: 82 });
+      T.push({ start: from, dur: STEPS_PER_BAR, midi: clamp(foldRange(mid, 48, 69), 21, 108), vel: 80 });
+      B.push({ start: from, dur: STEPS_PER_BAR, midi: clamp(foldRange(low - 12, 36, 55), 21, 108), vel: 85 });
+    }
+
+    return {
+      notes: S,
+      chords: [...A, ...T, ...B], // para el piano roll (armonía atenuada detrás)
+      voices: { A, T, B },
+      meta: Object.assign({}, base.meta, {
+        form: 'Coros SATB',
+        choir: true,
+        bars,
+        totalSteps: bars * STEPS_PER_BAR,
+      }),
+    };
+  }
+
   // ---- Escritura MIDI (formato 1: pista de tempo + pistas de notas) ----
   function vlq(n) {
     const bytes = [n & 0x7f];
@@ -904,7 +951,13 @@
       leadEvents.push({ delta: 0, data: [0xb0, 65, 127] }); // portamento on
       leadEvents.push({ delta: 0, data: [0xb0, 5, 40] });   // tiempo de portamento
     }
-    if (!song.meta.drumsOnly) {
+    if (song.voices) {
+      // coros: una pista por voz, listas para librerías de coro (Kontakt, Alchemy...)
+      const vnames = ['Choir S', 'Choir A', 'Choir T', 'Choir B'];
+      [song.notes, song.voices.A, song.voices.T, song.voices.B].forEach((ns, i) => {
+        if (ns.length) tracks.push(trackChunk([{ delta: 0, data: [0xff, 0x03, ...vlqStr(vnames[i])] }, ...notesToEvents(ns, tps)]));
+      });
+    } else if (!song.meta.drumsOnly) {
       tracks.push(trackChunk([...leadEvents, ...notesToEvents(song.notes, tps)]));
       if (song.chords.length) {
         tracks.push(trackChunk([{ delta: 0, data: [0xff, 0x03, ...vlqStr('Chords')] }, ...notesToEvents(song.chords, tps)]));
@@ -919,7 +972,7 @@
     return new Uint8Array([...header, ...tracks.flat()]);
   }
 
-  const api = { generate, generateArrangement, generateSection, generateScale, buildDrums, buildMidiFile, SECTION_DEFS, SCALES, STYLES, RHYTHMS, FIGURES, PURE_FIGURES, PROGRESSIONS, NOTE_NAMES, PPQ, STEPS_PER_BAR };
+  const api = { generate, generateArrangement, generateSection, generateChoir, generateScale, buildDrums, buildMidiFile, SECTION_DEFS, SCALES, STYLES, RHYTHMS, FIGURES, PURE_FIGURES, PROGRESSIONS, NOTE_NAMES, PPQ, STEPS_PER_BAR };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.TranceEngine = api;
 })(typeof self !== 'undefined' ? self : this);
