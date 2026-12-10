@@ -278,6 +278,10 @@ const bufD = E.buildMidiFile({ notes: [], chords: [], drums: sdrop.drums, meta: 
   const dupSong = E.generate({ rootPc: 9, scale: 'minor', style: 'cantadita', bars: 8, seed: 3131, density: 0.7 });
   const st = dupSong.notes.map((n) => n.start);
   check('cantadita: sin pasos repetidos en ninguna densidad', new Set(st).size === st.length);
+  check('cantadita: ninguna nota se sale del final (frase encajada)', st.every((v, i) => v + dupSong.notes[i].dur <= 8 * E.STEPS_PER_BAR));
+  const anchor = E.generate({ rootPc: 9, scale: 'minor', style: 'cantadita', bars: 8, seed: 3131, density: 0.7 });
+  const groupStarts = anchor.notes.filter((n, i) => i === 0 || n.start - anchor.notes[i - 1].start >= 4);
+  check('cantadita: los grupos empiezan en tiempo fuerte', groupStarts.every((n) => (n.start % 16) % 4 === 0));
 }
 
 // 7j. Selector de ritmo: override global sobre todos los estilos
