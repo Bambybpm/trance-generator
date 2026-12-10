@@ -164,6 +164,7 @@
 
     if (style === 'cantadita') {
       // cantadita de mákina: grupos de "sílabas" con respiros (frase vocal cantada)
+      // la densidad rellena: notas de paso en semicorcheas y respiros más cortos
       let s = 0;
       while (s < STEPS_PER_PHRASE) {
         const syl = 1 + Math.floor(rnd() * 3); // 1-3 notas por grupo
@@ -175,9 +176,15 @@
             len: last ? 3 + Math.floor(rnd() * 4) : 2, // última sílaba alargada (cadencia)
             vel: strong ? 1.0 : (rnd() > 0.35 ? 0.8 : 0.65),
           });
+          if (!last && rnd() < density * 0.55) {
+            // nota de paso en semicorchea (relleno con densidad alta)
+            onsets.push({ step: s + 1, len: 1, vel: 0.55 + rnd() * 0.15 });
+            s += 1;
+          }
           s += 2 + (rnd() > 0.7 ? 1 : 0); // corcheas (alguna de 3)
         }
-        s += 3 + Math.floor(rnd() * 4); // respiro entre grupos (3-6 pasos)
+        // respiro: se acorta con densidad alta
+        s += Math.max(1, 3 + Math.floor(rnd() * 4) - Math.round(density * 3));
       }
     } else if (style === 'acid') {
       // ácido: semicorcheas constantes; la semilla coloca los acentos (estilo 303)
@@ -553,6 +560,7 @@
         form: roles.join(' – '),
         bars,
         style: o.style,
+        leadSlide: !!o.leadSlide,
         totalSteps: bars * STEPS_PER_BAR,
         ppq: PPQ,
         ticksPerStep: TICKS_PER_STEP,
@@ -967,8 +975,8 @@
 
     const tracks = [tempoTrack];
     const leadEvents = [{ delta: 0, data: [0xff, 0x03, ...vlqStr('Lead')] }];
-    if (song.meta.style === 'acid' || song.meta.style === 'cantadita') {
-      // portamento para el slide (303 y lead de mákina; respetado por Vital, Serum, Spire...)
+    if (song.meta.style === 'acid' || (song.meta.style === 'cantadita' && song.meta.leadSlide)) {
+      // portamento para el slide (303 siempre; en la cantadita es opcional)
       leadEvents.push({ delta: 0, data: [0xb0, 65, 127] }); // portamento on
       leadEvents.push({ delta: 0, data: [0xb0, 5, 40] });   // tiempo de portamento
     }

@@ -24,6 +24,8 @@ Uplifting arpegio · Pluck melódico · Lead sostenido · Trance gate · Big roo
 
 El estilo **Ácido (303)** genera riffs tipo TB-303 con acentos decididos por la semilla (nunca random: la misma semilla reproduce siempre el mismo riff), saltos de octava ocasionales y un patrón que evoluciona compás a compás. El MIDI exportado incluye **CC 65 + CC 5 (portamento)** para que Vital, Serum 2 o Spire hagan el *slide* característico: carga un preset de ácido con glide 40-60 ms y modo mono.
 
+El estilo **Cantadita (mákina)** genera frases melódicas con sílabas y respiros, como las cantadas de la mákina. La **densidad** rellena la frase: a más densidad, más notas de paso en semicorcheas y respiros más cortos (de aireada a rellenona). El **slide (portamento)** es opcional con la casilla "Slide del lead" — por defecto está desactivada, y el estilo **Ácido (303)** sigue llevando siempre su slide de serie.
+
 Los estilos melódicos (Pluck, Lead sostenido, Progressive, Big room) usan un **motor de motivos**: componen una frase corta y la repiten transportada al acorde siguiente (secuencia), con una sola nota de variación, contraste de registro en la sección B y resolución final. Así las melodías enganchan en vez de sonar aleatorias.
 
 ### Ritmos predefinidos
