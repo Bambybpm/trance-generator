@@ -998,7 +998,13 @@
     const b = document.createElement('button');
     b.className = 'chip';
     b.textContent = p.name;
-    b.addEventListener('click', () => { applyOpts(p.o); generate(); });
+    b.addEventListener('click', () => {
+      const seed = $('seed').value; // conserva tu semilla: el preset es un punto de partida, no un reset
+      applyOpts(p.o);
+      $('seed').value = seed;
+      generate();
+      $('status').textContent = '⭐ Preset cargado: ' + p.name;
+    });
     $('presetChips').appendChild(b);
   });
 
@@ -1031,6 +1037,6 @@
   refreshPresetList();
   generate();
   // indicador de versión: si no pone v8, el navegador tiene una copia vieja en caché
-  $('status').textContent = '✓ v23 cargada';
+  $('status').textContent = '✓ v24 cargada';
   setTimeout(() => { if (!$('status').textContent.startsWith('ℹ')) $('status').textContent = ''; }, 3000);
 })();

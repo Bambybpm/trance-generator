@@ -301,6 +301,13 @@ const bufD = E.buildMidiFile({ notes: [], chords: [], drums: sdrop.drums, meta: 
   check('sostenido: determinista', JSON.stringify(b.notes) === JSON.stringify(c.notes));
   const d = E.generate(Object.assign({}, base, { style: 'pluck-melody', sustain: true }));
   check('sostenido: notas más largas en pluck', avg(d.notes) > avg(E.generate(Object.assign({}, base, { style: 'pluck-melody' })).notes));
+  // fix v24: nunca acorta (comparación nota a nota) y psytrance denso sí se alarga
+  const pd = E.generate(Object.assign({}, base, { style: 'psytrance', sustain: true }));
+  const pa = E.generate(Object.assign({}, base, { style: 'psytrance' }));
+  check('sostenido: psytrance denso también se alarga', avg(pd.notes) > avg(pa.notes));
+  const cd = E.generate(Object.assign({}, base, { style: 'cantadita', sustain: true }));
+  const ca = E.generate(Object.assign({}, base, { style: 'cantadita' }));
+  check('sostenido: nunca acorta (nota a nota)', cd.notes.every((n, i) => n.dur >= ca.notes[i].dur));
 }
 
 // 8. Guardar ejemplo

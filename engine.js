@@ -274,13 +274,13 @@
         }
       }
     }
-    // notas largas (sostenido): estira las duraciones estilo "lead sostenido" en cualquier estilo,
-    // sin solapar con la nota siguiente (en corridas rápidas no hay hueco y quedan igual)
+    // notas largas (sostenido): estira las duraciones estilo "lead sostenido" en cualquier estilo.
+    // Solo alarga, nunca acorta (fix v24: antes el límite por hueco libre recortaba cadencias
+    // y en estilos densos como psytrance no hacía nada). El solape leve es intencional: el
+    // Lead sostenido nativo también solapa con sus notas largas.
     if (sustain) {
       for (let i = 0; i < onsets.length; i++) {
-        const next = i + 1 < onsets.length ? onsets[i + 1].step : onsets[i].step + 16;
-        const gap = next - onsets[i].step;
-        onsets[i].len = Math.min(gap, onsets[i].step % 16 === 0 ? 8 : 4);
+        onsets[i].len = Math.max(onsets[i].len, onsets[i].step % 16 === 0 ? 8 : 4);
       }
     }
     return onsets;
