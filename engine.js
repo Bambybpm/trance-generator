@@ -161,6 +161,16 @@
 
   function buildRhythm(style, density, rnd, role, variantIdx, rhythmOpt) {
     const onsets = [];
+    // patrones del selector de ritmo (los 3 estilos de rejilla lo aplican con su propia lógica;
+    // el resto de estilos lo reciben como override global al final de la función)
+    const RHYTHM_SETS = {
+      eighths: [[0, 2, 4, 6, 8, 10, 12, 14], [0, 2, 4, 6, 8, 10, 12, 14]],
+      sixteenths: [Array.from({ length: 16 }, (_, i) => i), Array.from({ length: 16 }, (_, i) => i)],
+      syncopa: [[0, 3, 6, 8, 11, 14], [0, 3, 6, 8, 11, 14]],
+      offbeat: [[2, 6, 10, 14], [2, 6, 10, 14]],
+    };
+    // estilos que ya gestionan el selector de ritmo dentro de su rama
+    const SELF_HANDLED = { 'pluck-melody': 1, 'sustained-lead': 1, 'progressive': 1 };
 
     if (style === 'cantadita') {
       // cantadita de mákina: grupos de "sílabas" con respiros (frase vocal cantada)
@@ -228,12 +238,6 @@
       }
     } else {
       // pluck-melody, sustained-lead y progressive: rejilla por compás
-      const RHYTHM_SETS = {
-        eighths: [[0, 2, 4, 6, 8, 10, 12, 14], [0, 2, 4, 6, 8, 10, 12, 14]],
-        sixteenths: [Array.from({ length: 16 }, (_, i) => i), Array.from({ length: 16 }, (_, i) => i)],
-        syncopa: [[0, 3, 6, 8, 11, 14], [0, 3, 6, 8, 11, 14]],
-        offbeat: [[2, 6, 10, 14], [2, 6, 10, 14]],
-      };
       let barSets;
       if (rhythmOpt && RHYTHM_SETS[rhythmOpt]) {
         barSets = RHYTHM_SETS[rhythmOpt];
@@ -257,6 +261,17 @@
         const last = onsets[onsets.length - 1];
         last.len = style === 'sustained-lead' ? 12 : 4;
         last.vel = 1.0;
+      }
+    }
+    // override global: si el usuario elige un ritmo y el estilo no lo gestiona él mismo,
+    // el selector manda sobre el ritmo por defecto del estilo (con Auto todo queda como siempre)
+    if (rhythmOpt && RHYTHM_SETS[rhythmOpt] && !SELF_HANDLED[style]) {
+      const pat = RHYTHM_SETS[rhythmOpt];
+      onsets.length = 0;
+      for (let bar = 0; bar < 2; bar++) {
+        for (const s of pat[bar]) {
+          onsets.push({ step: bar * 16 + s, len: rhythmOpt === 'sixteenths' ? 1 : 2, vel: s % 4 === 0 ? 1.0 : 0.8 });
+        }
       }
     }
     return onsets;
