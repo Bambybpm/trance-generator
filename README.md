@@ -43,6 +43,9 @@ Selecciona **Escala** en el selector "Modo" y elige figura:
 - **Subir / Bajar / Subir y bajar** — la escala pura nota por nota, en corcheas
 - **Arpegio** — 1-3-5-8-5-3 sobre la tónica
 - **Variación (ciclo de 4 compases)** — subir, bajar, arpegio y remate con la octava sostenida, alternando compás a compás
+- **Impro (varía con la semilla)** — paseo improvisado por la escala con giros de dirección, saltos de octava y matices de velocidad; cada semilla crea una improvisación distinta
+
+> Nota: Subir, Bajar, Subir y bajar y Arpegio son ejercicios fijos por diseño (siempre dibujan lo mismo, la semilla no los cambia). La web te lo avisa en pantalla. Usa **Impro** o **Variación** cuando quieras que la semilla cree variaciones sobre la escala.
 
 Ideal para ensayar la escala, practicar o crear intro/rolls a partir de ella.
 

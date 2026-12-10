@@ -14,6 +14,8 @@
   let customProg = null;   // null = auto; array de 4 grados si el usuario edita
   let undoStack = [];
   let lastUsedSeed = null; // semilla que generó la melodía actual
+  let hintTimer = null;
+  let seedDebounce = null;
 
   const PRESET_KEY = 'trance-presets-v1';
 
@@ -33,6 +35,7 @@
     { name: '⭐ Lead sostenido emotivo', o: { scale: 'harmonicMinor', style: 'sustained-lead', bpm: 140, bars: 8, density: 0.5 } },
     { name: '⭐ Canción uplifting completa', o: { bars: 40, style: 'pluck-melody', bpm: 138, progressionId: 'emocional' } },
     { name: '⭐ Gate psicodélico Hijazkar', o: { scale: 'hijazkar', style: 'gate', bpm: 145, bars: 8, density: 0.7 } },
+    { name: '⭐ Impro sobre escala (Hijaz)', o: { mode: 'scale', figure: 'impro', scale: 'hijaz', bpm: 145, bars: 8 } },
   ];
 
   // ---------- Inicialización de controles ----------
@@ -232,6 +235,14 @@
     syncChordCells();
     saveLast();
     history.replaceState(null, '', '#' + encodeOpts(opts()));
+    // aviso: las figuras puras de escala son ejercicios fijos (no usan la semilla)
+    clearTimeout(hintTimer);
+    if (o.mode === 'scale' && E.PURE_FIGURES && E.PURE_FIGURES.includes(o.figure)) {
+      $('status').textContent = 'ℹ️ "' + E.FIGURES[o.figure] + '" es un ejercicio fijo: la semilla no lo cambia. Elige Impro o Variación para que la semilla cree variaciones.';
+      hintTimer = setTimeout(() => $('status').textContent = '', 6000);
+    } else if ($('status').textContent.includes('ejercicio fijo')) {
+      $('status').textContent = '';
+    }
   }
 
   $('bpm').addEventListener('input', () => $('bpmVal').textContent = $('bpm').value);
@@ -258,6 +269,11 @@
   $('seed').addEventListener('change', generate);
   $('seed').addEventListener('keydown', (e) => {
     if (e.key === 'Enter') { e.preventDefault(); generate(); }
+  });
+  // también regenera mientras escribes (con una pequeña pausa)
+  $('seed').addEventListener('input', () => {
+    clearTimeout(seedDebounce);
+    seedDebounce = setTimeout(generate, 350);
   });
   $('play').addEventListener('click', () => (playing ? stop() : play()));
   $('export').addEventListener('click', exportMidi);
@@ -682,4 +698,7 @@
   syncChordCells();
   refreshPresetList();
   generate();
+  // indicador de versión: si no pone v8, el navegador tiene una copia vieja en caché
+  $('status').textContent = '✓ v8 cargada';
+  setTimeout(() => { if (!$('status').textContent.startsWith('ℹ')) $('status').textContent = ''; }, 3000);
 })();
