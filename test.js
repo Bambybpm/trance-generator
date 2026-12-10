@@ -205,7 +205,7 @@ check('ácido: MIDI incluye CC de portamento (176, 65)', acidMidi.includes(176) 
 check('ácido: parseo binario sin fallos', failures === 0);
 
 // 7f. Escalas nuevas: generan y están dentro de sí mismas
-for (const sc of ['bhairavi', 'todi', 'marva', 'hungarianMinor']) {
+for (const sc of ['bhairavi', 'todi', 'marva', 'hungarianMinor', 'byzantine', 'persian', 'saba']) {
   const sg = E.generate({ rootPc: 2, scale: sc, style: 'pluck-melody', bars: 8, seed: 99, density: 0.7 });
   const st = E.SCALES[sc].steps;
   check(`${sc}: genera notas en su escala`, sg.notes.length > 0 && sg.notes.every((n) => st.includes((((n.midi - 60 - 2) % 12) + 12) % 12)));
@@ -248,6 +248,16 @@ const bufD = E.buildMidiFile({ notes: [], chords: [], drums: sdrop.drums, meta: 
   const bufC = E.buildMidiFile(ch);
   const sC = Buffer.from(bufC).toString('latin1');
   check('coros: 4 pistas Choir en el MIDI', ['Choir S', 'Choir A', 'Choir T', 'Choir B'].every((nm) => sC.includes(nm)));
+}
+
+// 7i. Cantadita de mákina: frase vocal con respiros, determinista
+{
+  const cm = E.generate({ rootPc: 9, scale: 'minor', style: 'cantadita', bars: 8, seed: 3131, density: 0.7 });
+  check('cantadita: genera notas', cm.notes.length > 0);
+  const steps = cm.notes.map((n) => n.start);
+  check('cantadita: sin pasos repetidos', new Set(steps).size === steps.length);
+  check('cantadita: hay respiros (silencios)', steps.length < 8 * E.STEPS_PER_BAR);
+  check('cantadita: determinista', JSON.stringify(E.generate({ rootPc: 9, scale: 'minor', style: 'cantadita', bars: 8, seed: 3131, density: 0.7 }).notes) === JSON.stringify(cm.notes));
 }
 
 // 8. Guardar ejemplo

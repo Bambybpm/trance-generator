@@ -25,6 +25,9 @@
     todi: { name: 'Todi (india)', steps: [0, 1, 3, 6, 7, 8, 11] },
     marva: { name: 'Marva (india)', steps: [0, 1, 4, 6, 7, 9, 11] },
     hungarianMinor: { name: 'Húngara menor (oscura)', steps: [0, 2, 3, 6, 7, 8, 11] },
+    byzantine: { name: 'Bizancio (doble armónica)', steps: [0, 1, 4, 5, 7, 8, 11] },
+    persian: { name: 'Persa (oscura)', steps: [0, 1, 4, 5, 6, 8, 11] },
+    saba: { name: 'Saba (árabe, tenebrosa)', steps: [0, 1, 3, 4, 7, 8, 10] },
   };
 
   const RHYTHMS = {
@@ -59,6 +62,7 @@
     'scale-run': 'Escala corrida (nota por nota)',
     'scale-arp': 'Arpegio de escala',
     'acid': 'Ácido (303)',
+    'cantadita': 'Cantadita (mákina)',
   };
 
   const PROGRESSIONS = [
@@ -158,7 +162,24 @@
   function buildRhythm(style, density, rnd, role, variantIdx, rhythmOpt) {
     const onsets = [];
 
-    if (style === 'acid') {
+    if (style === 'cantadita') {
+      // cantadita de mákina: grupos de "sílabas" con respiros (frase vocal cantada)
+      let s = 0;
+      while (s < STEPS_PER_PHRASE) {
+        const syl = 1 + Math.floor(rnd() * 3); // 1-3 notas por grupo
+        for (let i = 0; i < syl && s < STEPS_PER_PHRASE; i++) {
+          const last = i === syl - 1;
+          const strong = s % 8 === 0;
+          onsets.push({
+            step: s,
+            len: last ? 3 + Math.floor(rnd() * 4) : 2, // última sílaba alargada (cadencia)
+            vel: strong ? 1.0 : (rnd() > 0.35 ? 0.8 : 0.65),
+          });
+          s += 2 + (rnd() > 0.7 ? 1 : 0); // corcheas (alguna de 3)
+        }
+        s += 3 + Math.floor(rnd() * 4); // respiro entre grupos (3-6 pasos)
+      }
+    } else if (style === 'acid') {
       // ácido: semicorcheas constantes; la semilla coloca los acentos (estilo 303)
       const accents = [];
       for (let s = 0; s < 16; s++) accents.push(s % 8 === 0 || rnd() < 0.22);
@@ -294,7 +315,7 @@
       // ---- Estilos de rejilla: motor de MOTIVOS (repetición con variación) ----
       // una frase = motivo en el compás 1 + el mismo motivo transportado al
       // acorde del compás 2; Avar muta una nota, B sube el registro, ares resuelve
-      const gridStyle = o.style === 'pluck-melody' || o.style === 'sustained-lead' || o.style === 'progressive' || o.style === 'big-room' || o.style === 'acid';
+      const gridStyle = o.style === 'pluck-melody' || o.style === 'sustained-lead' || o.style === 'progressive' || o.style === 'big-room' || o.style === 'acid' || o.style === 'cantadita';
       let motifDegs = null;
       let gridBarOns = 0;
       let gridRoots = null;

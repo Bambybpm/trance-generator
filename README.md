@@ -20,7 +20,7 @@ Las melodías **no son aleatorias**: se construyen con estructura musical real:
 - La **semilla** hace cada melodía reproducible: la misma semilla produce siempre la misma melodía
 
 ### Estilos
-Uplifting arpegio · Pluck melódico · Lead sostenido · Trance gate · Big room · Psytrance · Progressive · **Escala corrida (nota por nota)** · **Arpegio de escala** · **Ácido (303)**
+Uplifting arpegio · Pluck melódico · Lead sostenido · Trance gate · Big room · Psytrance · Progressive · **Escala corrida (nota por nota)** · **Arpegio de escala** · **Ácido (303)** · **Cantadita (mákina)**
 
 El estilo **Ácido (303)** genera riffs tipo TB-303 con acentos decididos por la semilla (nunca random: la misma semilla reproduce siempre el mismo riff), saltos de octava ocasionales y un patrón que evoluciona compás a compás. El MIDI exportado incluye **CC 65 + CC 5 (portamento)** para que Vital, Serum 2 o Spire hagan el *slide* característico: carga un preset de ácido con glide 40-60 ms y modo mono.
 
@@ -56,7 +56,7 @@ Selecciona **Canción (40)** en compases y el motor construye una estructura com
 densidad e intensidad por sección — lista para producir encima.
 
 ### Escalas
-Menor natural · Menor armónica · Frigio · Dórico · Mayor · **Hijaz (árabe)** · **Hijazkar (árabe)** · **Nawa Athar (árabe)** · **Bhairavi (india)** · **Todi (india)** · **Marva (india)** · **Húngara menor (oscura)**
+Menor natural · Menor armónica · Frigio · Dórico · Mayor · **Hijaz (árabe)** · **Hijazkar (árabe)** · **Nawa Athar (árabe)** · **Bhairavi (india)** · **Todi (india)** · **Marva (india)** · **Húngara menor (oscura)** · **Bizancio (doble armónica)** · **Persa (oscura)** · **Saba (árabe)**
 
 ### Modo escala
 
