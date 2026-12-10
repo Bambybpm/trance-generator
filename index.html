@@ -7,7 +7,7 @@
 <script>
   // Si publico una versión nueva, fuerza una recarga limpia una sola vez
   (function () {
-    var APP_VERSION = 14;
+    var APP_VERSION = 15;
     try {
       if (localStorage.getItem('tg-version') !== String(APP_VERSION)) {
         localStorage.setItem('tg-version', String(APP_VERSION));
@@ -210,8 +210,8 @@
           <label style="text-transform:none;letter-spacing:0;margin-top:10px">Voz de coro</label>
           <select id="choirTone">
             <option value="angelical" selected>Angelical (aah)</option>
-            <option value="nino">Infantil (brillante)</option>
-            <option value="gregoriano">Gregoriano / oscuro (ooh)</option>
+            <option value="nino">Infantil (agudo y brillante)</option>
+            <option value="gregoriano">Gregoriano / oscuro (grave)</option>
           </select>
         </div>
       </div>
@@ -307,10 +307,10 @@
     <div class="meta" id="meta"></div>
   </div>
 
-  <footer>El archivo <code>.mid</code> se puede arrastrar directamente a una pista de Logic Pro, Ableton, FL Studio, etc. · <span id="version">v14</span></footer>
+  <footer>El archivo <code>.mid</code> se puede arrastrar directamente a una pista de Logic Pro, Ableton, FL Studio, etc. · <span id="version">v15</span></footer>
 </div>
 
-<script src="engine.js?v=14"></script>
-<script src="app.js?v=14"></script>
+<script src="engine.js?v=15"></script>
+<script src="app.js?v=15"></script>
 </body>
 </html>
