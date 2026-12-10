@@ -32,6 +32,15 @@ Además del modo Auto: Corcheas · Semicorcheas · Síncopa · Contratiempo — 
 ### Presets incluidos
 Combinaciones afinadas listas para usar como **chips** en la parte superior (un clic y listo): Uplifting clásico 138, Psytrance Hijaz 145, Escala corrida, Arpegio de escala, Progressive hipnótico, Lead sostenido emotivo, Canción uplifting completa, Gate psicodélico Hijazkar, Impro sobre escala, **Ácido oscuro (Frigio 145)** y **Raga nocturno (Bhairavi)**
 
+### Coros (SATB + WAV)
+La pestaña **👥 Coros** toma tu melodía del motor y añade **Contralto, Tenor y Bajo**
+(cada uno en su registro real de coro, siguiendo el acorde de cada compás). El MIDI se
+exporta con **4 pistas separadas** (Choir S/A/T/B) listas para arrastrar a librerías de
+coro en Kontakt o Alchemy. El botón **⬇ Coros WAV** genera audio real con **síntesis de
+formantes**: Angelical (aah), Infantil (brillante) y Gregoriano/oscuro (ooh), con vibrato
+y ligera desafinación por voz. El bombo también suena en la previsualización (casilla 🥁
+para mutearlo).
+
 ### Partes del track (Intro · Build · Drop · Break · Outro)
 En el grupo 🧩 Forma elige **Parte del track** y el motor genera solo esa sección,
 con el carácter real de esa parte: la Intro suena baja y suave, el Build sube de octava

@@ -50,6 +50,7 @@
   });
   $('mode').appendChild(new Option('Melodía', 'melody'));
   $('mode').appendChild(new Option('Escala', 'scale'));
+  $('mode').appendChild(new Option('Coros', 'coros'));
   Object.entries(E.FIGURES).forEach(([k, v]) => {
     $('figure').appendChild(new Option(v, k));
   });
@@ -230,9 +231,12 @@
     const o = opts();
     drawKnob(knobs.bpm); drawKnob(knobs.dens);
     syncModeTabs();
+    $('choirToneWrap').classList.toggle('hidden', $('mode').value !== 'coros');
     lastUsedSeed = o.seed;
     if (o.mode === 'scale') {
       song = E.generateScale(o);
+    } else if (o.mode === 'coros') {
+      song = E.generateChoir(o); // coros SATB sobre la melodía del motor
     } else if (o.section && o.section !== 'none') {
       song = E.generateSection(o); // parte suelta: lleva su batería
     } else {
@@ -244,13 +248,13 @@
     undoStack = [];
     $('undo').disabled = true;
     drawRoll();
-    ['export', 'exportLead', 'exportChords', 'exportVariations', 'exportDrums', 'exportBatch'].forEach((id) => $(id).disabled = false);
+    ['export', 'exportLead', 'exportChords', 'exportVariations', 'exportDrums', 'exportWav', 'exportBatch'].forEach((id) => $(id).disabled = false);
     const m = song.meta;
     const progTxt = m.progression.join(' – ');
     const secTxt = m.arrangement ? ' · estructura <b>' + m.sections.map((s) => s.name).join(' – ') + '</b>' : '';
     $('meta').innerHTML =
       `<b>${m.key}</b> · progresión <b>${progTxt}</b> · forma <b>${m.form}</b>${secTxt} · ` +
-      `${m.bars} compases · ${song.notes.length} notas · BPM ${m.bpm}${(song.drums && song.drums.length) ? ' · 🥁 batería' : ''} · melodía <b>#${melodyId(song.notes)}</b>`;
+      `${m.bars} compases · ${song.notes.length} notas · BPM ${m.bpm}${(song.drums && song.drums.length) ? ' · 🥁 batería' : ''}${song.voices ? ' · 👥 coros SATB' : ''} · melodía <b>#${melodyId(song.notes)}</b>`;
     stop();
     syncChordCells();
     saveLast();
@@ -367,6 +371,7 @@
   $('exportDrums').addEventListener('click', () => {
     downloadMidi({ notes: [], chords: [], drums: song.drums || [], meta: Object.assign({}, song.meta, { drumsOnly: true }) }, '-bateria');
   });
+  $('exportWav').addEventListener('click', exportChoirWav);
 
   // ---------- Piano roll + edición ----------
   const roll = $('roll');
@@ -586,6 +591,24 @@
     song.notes.forEach((n) => playNote(n, false));
     song.chords.forEach((n) => playNote(n, true));
 
+    // bombo sintetizado en la escucha (se puede mutear con la casilla 🥁)
+    if (song.drums && song.drums.length && $('drumPlayback').checked) {
+      song.drums.filter((n) => n.midi === 36).forEach((n) => {
+        const t = t0 + n.start * stepSec;
+        const osc = audio.createOscillator();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(150, t);
+        osc.frequency.exponentialRampToValueAtTime(45, t + 0.12);
+        const g = audio.createGain();
+        const v = (n.vel / 127) * 0.9;
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.exponentialRampToValueAtTime(v, t + 0.005);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + 0.3);
+        osc.connect(g); g.connect(master);
+        osc.start(t); osc.stop(t + 0.35);
+      });
+    }
+
     playStartInfo = { t0, stepSec };
     const tick = () => {
       if (!playing || !audio || !playStartInfo) return;
@@ -626,6 +649,87 @@
     a.download = `trance-${key}-${songPart.meta.bpm}bpm${suffix || '-' + melodyId(song.notes)}-${Date.now()}.mid`;
     a.click();
     URL.revokeObjectURL(a.href);
+  }
+
+  // ---------- Coros WAV: síntesis de formantes (v14) ----------
+  const CHOIR_TONES = {
+    angelical: { f: [800, 1150, 2900], scale: 1.0, vib: 5.2, vibAmt: 0.008, attack: 0.12, gains: [1, 0.6, 0.35] },
+    nino: { f: [1000, 1500, 3400], scale: 1.18, vib: 5.8, vibAmt: 0.012, attack: 0.05, gains: [1, 0.7, 0.45] },
+    gregoriano: { f: [320, 800, 2400], scale: 0.9, vib: 3.8, vibAmt: 0.006, attack: 0.25, gains: [1, 0.5, 0.2] },
+  };
+  function exportChoirWav() {
+    if (!song) return;
+    const tone = CHOIR_TONES[$('choirTone').value] || CHOIR_TONES.angelical;
+    const stepSec = 60 / song.meta.bpm / 4;
+    const durSec = song.meta.totalSteps * stepSec + 1.5;
+    const sr = 44100;
+    const OC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+    if (!OC) { $('status').textContent = 'Tu navegador no soporta render offline'; return; }
+    const ctx = new OC(1, Math.ceil(durSec * sr), sr);
+    const master = ctx.createGain();
+    master.gain.value = 0.8;
+    master.connect(ctx.destination);
+    const sing = (notes, gainMul, detune) => {
+      notes.forEach((n) => {
+        const t = n.start * stepSec;
+        const d = Math.max(0.15, n.dur * stepSec * 0.98);
+        const osc = ctx.createOscillator();
+        osc.type = 'sawtooth';
+        const f0 = noteFreq(n.midi) * tone.scale * Math.pow(2, detune / 1200);
+        osc.frequency.setValueAtTime(f0, t);
+        const lfo = ctx.createOscillator();
+        lfo.frequency.value = tone.vib;
+        const lfoG = ctx.createGain();
+        lfoG.gain.value = f0 * tone.vibAmt;
+        lfo.connect(lfoG); lfoG.connect(osc.frequency);
+        const env = ctx.createGain();
+        const peak = (n.vel / 127) * 0.22 * gainMul;
+        env.gain.setValueAtTime(0.0001, t);
+        env.gain.linearRampToValueAtTime(peak, t + tone.attack);
+        env.gain.setValueAtTime(peak, Math.max(t + tone.attack + 0.01, t + d - 0.15));
+        env.gain.linearRampToValueAtTime(0.0001, t + d);
+        const mix = ctx.createGain();
+        mix.connect(env); env.connect(master);
+        tone.f.forEach((freq, i) => {
+          const bp = ctx.createBiquadFilter();
+          bp.type = 'bandpass'; bp.frequency.value = freq; bp.Q.value = 9 - i * 2;
+          const fg = ctx.createGain(); fg.gain.value = tone.gains[i];
+          osc.connect(bp); bp.connect(fg); fg.connect(mix);
+        });
+        osc.start(t); osc.stop(t + d + 0.05);
+        lfo.start(t); lfo.stop(t + d + 0.05);
+      });
+    };
+    // S + A + T + B, cada voz ligeramente desafinada (coro humano)
+    sing(song.notes, 1, 0);
+    const harmony = song.voices ? [song.voices.A, song.voices.T, song.voices.B] : [[], [], []];
+    sing(harmony[0], 0.8, 6);
+    sing(harmony[1], 0.7, -5);
+    sing(harmony[2], 0.9, 3);
+    ctx.startRendering().then((buf) => {
+      const data = buf.getChannelData(0);
+      const len = data.length;
+      const bytes = new Uint8Array(44 + len * 2);
+      const dv = new DataView(bytes.buffer);
+      const wstr = (off, s) => { for (let i = 0; i < s.length; i++) dv.setUint8(off + i, s.charCodeAt(i)); };
+      wstr(0, 'RIFF'); dv.setUint32(4, 36 + len * 2, true); wstr(8, 'WAVE'); wstr(12, 'fmt ');
+      dv.setUint32(16, 16, true); dv.setUint16(20, 1, true); dv.setUint16(22, 1, true);
+      dv.setUint32(24, sr, true); dv.setUint32(28, sr * 2, true); dv.setUint16(32, 2, true); dv.setUint16(34, 16, true);
+      wstr(36, 'data'); dv.setUint32(40, len * 2, true);
+      for (let i = 0; i < len; i++) {
+        const v = Math.max(-1, Math.min(1, data[i]));
+        dv.setInt16(44 + i * 2, v < 0 ? v * 0x8000 : v * 0x7fff, true);
+      }
+      const blob = new Blob([bytes], { type: 'audio/wav' });
+      const a = document.createElement('a');
+      const key = song.meta.key.replace(/\s+/g, '-').replace('#', 's');
+      a.href = URL.createObjectURL(blob);
+      a.download = `coro-${key}-${song.meta.bpm}bpm-${$('choirTone').value}-${Date.now()}.wav`;
+      a.click();
+      URL.revokeObjectURL(a.href);
+      $('status').textContent = '✓ WAV de coros descargado: arrástralo a Logic';
+      setTimeout(() => $('status').textContent = '', 4000);
+    });
   }
 
   function exportMidi() {

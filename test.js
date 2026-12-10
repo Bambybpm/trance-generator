@@ -236,6 +236,20 @@ const bufD = E.buildMidiFile({ notes: [], chords: [], drums: sdrop.drums, meta: 
   check('MIDI solo batería: sin pista Lead', !s.includes('Lead'));
 }
 
+// 7h. Coros SATB: 4 voces en registro, deterministas, MIDI con pistas Choir
+{
+  const ch = E.generateChoir({ rootPc: 9, scale: 'minor', style: 'pluck-melody', bars: 8, seed: 2024, density: 0.7 });
+  check('coros: soprano con notas', ch.notes.length > 0);
+  check('coros: 3 voces de armonía', ch.voices.A.length > 0 && ch.voices.T.length > 0 && ch.voices.B.length > 0);
+  check('coros: soprano en registro agudo', ch.notes.every((n) => n.midi >= 65 && n.midi <= 84));
+  check('coros: bajo y tenor en su registro', ch.voices.B.every((n) => n.midi <= 55) && ch.voices.T.every((n) => n.midi >= 48 && n.midi <= 69));
+  const ch2 = E.generateChoir({ rootPc: 9, scale: 'minor', style: 'pluck-melody', bars: 8, seed: 2024, density: 0.7 });
+  check('coros: determinista', JSON.stringify(ch.voices) === JSON.stringify(ch2.voices));
+  const bufC = E.buildMidiFile(ch);
+  const sC = Buffer.from(bufC).toString('latin1');
+  check('coros: 4 pistas Choir en el MIDI', ['Choir S', 'Choir A', 'Choir T', 'Choir B'].every((nm) => sC.includes(nm)));
+}
+
 // 8. Guardar ejemplo
 fs.writeFileSync('ejemplo.mid', buf);
 
