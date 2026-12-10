@@ -278,7 +278,8 @@
     let dragging = false, startY = 0, startVal = 0;
     svg.addEventListener('pointerdown', (e) => {
       dragging = true; startY = e.clientY; startVal = +k.input.value;
-      e.preventDefault();
+      // sin preventDefault: cancelar pointerdown suprime los eventos de
+      // ratón de compatibilidad en Chrome y mata el doble clic
     });
     // escuchar el movimiento en window: si el puntero sale del knob
     // mientras arrastras, el control no se "atasca"
