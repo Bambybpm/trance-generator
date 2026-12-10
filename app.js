@@ -14,7 +14,30 @@
 
   const PRESET_KEY = 'trance-presets-v1';
 
+  const DEFAULTS = {
+    rootPc: 9, scale: 'minor', style: 'pluck-melody', bars: 8, octave: 0,
+    bpm: 138, density: 0.7, seed: 1234, includeChords: true,
+    progressionId: 'auto', progression: null, rhythm: 'auto',
+  };
+
+  const BUILT_INS = [
+    { name: '⭐ Uplifting clásico 138', o: { scale: 'minor', style: 'uplifting-arp', bpm: 138, bars: 8, density: 0.7, progressionId: 'clasica' } },
+    { name: '⭐ Psytrance Hijaz 145', o: { scale: 'hijaz', style: 'psytrance', bpm: 145, bars: 8, density: 0.95, octave: 1, progressionId: 'ascendente' } },
+    { name: '⭐ Escala corrida (nota por nota)', o: { style: 'scale-run', bars: 8, density: 0.8, bpm: 140 } },
+    { name: '⭐ Arpegio de escala sube-baja', o: { style: 'scale-arp', bars: 8, bpm: 138, progressionId: 'epica' } },
+    { name: '⭐ Progressive hipnótico', o: { scale: 'dorian', style: 'progressive', bpm: 132, bars: 16, density: 0.55 } },
+    { name: '⭐ Lead sostenido emotivo', o: { scale: 'harmonicMinor', style: 'sustained-lead', bpm: 140, bars: 8, density: 0.5 } },
+    { name: '⭐ Canción uplifting completa', o: { bars: 40, style: 'pluck-melody', bpm: 138, progressionId: 'emocional' } },
+    { name: '⭐ Gate psicodélico Hijazkar', o: { scale: 'hijazkar', style: 'gate', bpm: 145, bars: 8, density: 0.7 } },
+  ];
+
   // ---------- Inicialización de controles ----------
+  Object.entries(E.RHYTHMS).forEach(([k, v], i) => {
+    const o = document.createElement('option');
+    o.value = k; o.textContent = v;
+    if (i === 0) o.selected = true;
+    $('rhythm').appendChild(o);
+  });
   E.NOTE_NAMES.forEach((n, i) => {
     const o = document.createElement('option');
     o.value = i; o.textContent = n;
@@ -55,6 +78,7 @@
       rootPc: +$('root').value,
       scale: $('scale').value,
       style: $('style').value,
+      rhythm: $('rhythm').value,
       bars: +$('bars').value,
       octave: +$('octave').value,
       bpm: +$('bpm').value,
@@ -67,6 +91,8 @@
   }
 
   function applyOpts(o) {
+    o = Object.assign({}, DEFAULTS, o);
+    $('rhythm').value = o.rhythm;
     $('root').value = o.rootPc;
     $('scale').value = o.scale;
     $('style').value = o.style;
@@ -89,6 +115,7 @@
   function encodeOpts(o) {
     const p = new URLSearchParams();
     p.set('k', o.rootPc); p.set('sc', o.scale); p.set('st', o.style);
+    if (o.rhythm && o.rhythm !== 'auto') p.set('rh', o.rhythm);
     p.set('b', o.bars); p.set('oc', o.octave); p.set('bpm', o.bpm);
     p.set('d', Math.round(o.density * 100)); p.set('s', o.seed);
     p.set('ch', o.includeChords ? 1 : 0);
@@ -105,6 +132,7 @@
         rootPc: clampInt(p.get('k'), 0, 11, 9),
         scale: E.SCALES[p.get('sc')] ? p.get('sc') : 'minor',
         style: E.STYLES[p.get('st')] ? p.get('st') : 'pluck-melody',
+        rhythm: E.RHYTHMS[p.get('rh')] ? p.get('rh') : 'auto',
         bars: clampInt(p.get('b'), 4, 40, 8),
         octave: clampInt(p.get('oc'), -1, 1, 0),
         bpm: clampInt(p.get('bpm'), 120, 150, 138),
@@ -172,7 +200,7 @@
     undoStack = [];
     $('undo').disabled = true;
     drawRoll();
-    ['export', 'exportLead', 'exportChords', 'exportVariations'].forEach((id) => $(id).disabled = false);
+    ['export', 'exportLead', 'exportChords', 'exportVariations', 'exportBatch'].forEach((id) => $(id).disabled = false);
     const m = song.meta;
     const progTxt = m.progression.join(' – ');
     const secTxt = m.arrangement ? ' · estructura <b>' + m.sections.map((s) => s.name).join(' – ') + '</b>' : '';
@@ -191,7 +219,7 @@
     $('seed').value = Math.floor(Math.random() * 99999) + 1;
     generate();
   });
-  ['root', 'scale', 'style', 'bars', 'octave', 'bpm', 'density', 'includeChords'].forEach((id) => {
+  ['root', 'scale', 'style', 'rhythm', 'bars', 'octave', 'bpm', 'density', 'includeChords'].forEach((id) => {
     $(id).addEventListener('change', generate);
   });
   $('gen').addEventListener('click', generate);
@@ -200,6 +228,7 @@
   $('exportLead').addEventListener('click', () => exportStem('lead'));
   $('exportChords').addEventListener('click', () => exportStem('chords'));
   $('exportVariations').addEventListener('click', exportVariations);
+  $('exportBatch').addEventListener('click', exportBatch);
 
   // ---------- Piano roll + edición ----------
   const roll = $('roll');
@@ -446,6 +475,23 @@
     setTimeout(() => $('status').textContent = '', 4000);
   }
 
+  function exportBatch() {
+    if (!song) return;
+    const o = opts();
+    const n = +$('batchCount').value || 10;
+    for (let i = 0; i < n; i++) {
+      setTimeout(() => {
+        const bo = Object.assign({}, o, { seed: ((o.seed + i * 7919) % 999999) + 1 });
+        const bs = bo.bars === 40 ? E.generateArrangement(bo) : E.generate(bo);
+        downloadMidi(bs, '-lote' + String(i + 1).padStart(2, '0'));
+        if (i === n - 1) {
+          $('status').textContent = `✓ ${n} melodías exportadas (acepta "permitir varias descargas" si Chrome lo pide)`;
+          setTimeout(() => $('status').textContent = '', 5000);
+        }
+      }, i * 400);
+    }
+  }
+
   function exportVariations() {
     if (!song) return;
     const o = opts();
@@ -473,14 +519,28 @@
     try { return JSON.parse(localStorage.getItem(PRESET_KEY)) || {}; } catch (e) { return {}; }
   }
   function refreshPresetList() {
-    const presets = loadPresets();
     const sel = $('presetList');
     sel.innerHTML = '<option value="">— Cargar preset —</option>';
-    Object.keys(presets).sort().forEach((name) => {
+    const g1 = document.createElement('optgroup');
+    g1.label = 'Incluidos';
+    BUILT_INS.forEach((p, i) => {
       const o = document.createElement('option');
-      o.value = name; o.textContent = name;
-      sel.appendChild(o);
+      o.value = 'built:' + i; o.textContent = p.name;
+      g1.appendChild(o);
     });
+    sel.appendChild(g1);
+    const user = loadPresets();
+    const names = Object.keys(user).sort();
+    if (names.length) {
+      const g2 = document.createElement('optgroup');
+      g2.label = 'Míos';
+      names.forEach((name) => {
+        const o = document.createElement('option');
+        o.value = 'user:' + name; o.textContent = name;
+        g2.appendChild(o);
+      });
+      sel.appendChild(g2);
+    }
   }
 
   $('savePreset').addEventListener('click', () => {
@@ -491,7 +551,7 @@
     try {
       localStorage.setItem(PRESET_KEY, JSON.stringify(presets));
       refreshPresetList();
-      $('presetList').value = name;
+      $('presetList').value = 'user:' + name;
       $('status').textContent = `✓ Preset "${name}" guardado`;
     } catch (e) {
       $('status').textContent = 'No se pudo guardar (almacenamiento lleno)';
@@ -500,15 +560,26 @@
   });
 
   $('presetList').addEventListener('change', () => {
-    const name = $('presetList').value;
-    if (!name) return;
-    const presets = loadPresets();
-    if (presets[name]) { applyOpts(presets[name]); generate(); }
+    const val = $('presetList').value;
+    if (!val) return;
+    if (val.startsWith('built:')) {
+      const p = BUILT_INS[+val.slice(6)];
+      if (p) { applyOpts(p.o); generate(); }
+    } else {
+      const name = val.replace(/^user:/, '');
+      const presets = loadPresets();
+      if (presets[name]) { applyOpts(presets[name]); generate(); }
+    }
   });
 
   $('deletePreset').addEventListener('click', () => {
-    const name = $('presetList').value;
-    if (!name) return;
+    const val = $('presetList').value;
+    if (!val || !val.startsWith('user:')) {
+      $('status').textContent = 'Selecciona un preset tuyo para borrar (los incluidos no se borran)';
+      setTimeout(() => $('status').textContent = '', 4000);
+      return;
+    }
+    const name = val.slice(5);
     const presets = loadPresets();
     delete presets[name];
     localStorage.setItem(PRESET_KEY, JSON.stringify(presets));
