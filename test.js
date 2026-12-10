@@ -259,6 +259,13 @@ const bufD = E.buildMidiFile({ notes: [], chords: [], drums: sdrop.drums, meta: 
   check('cantadita: hay respiros (silencios)', steps.length < 8 * E.STEPS_PER_BAR);
   check('cantadita: determinista', JSON.stringify(E.generate({ rootPc: 9, scale: 'minor', style: 'cantadita', bars: 8, seed: 3131, density: 0.7 }).notes) === JSON.stringify(cm.notes));
 }
+{
+  const cm2 = E.generate({ rootPc: 9, scale: 'minor', style: 'cantadita', bars: 8, seed: 3131, density: 0.7 });
+  const bufM = E.buildMidiFile(cm2);
+  const b = Array.from(bufM);
+  const seq = b.findIndex((v, i) => v === 0xb0 && b[i + 1] === 65 && b[i + 2] === 127);
+  check('cantadita: MIDI con portamento CC (slide de mákina)', seq >= 0);
+}
 
 // 8. Guardar ejemplo
 fs.writeFileSync('ejemplo.mid', buf);
