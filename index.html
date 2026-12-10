@@ -7,7 +7,7 @@
 <script>
   // Si publico una versión nueva, fuerza una recarga limpia una sola vez
   (function () {
-    var APP_VERSION = 19;
+    var APP_VERSION = 20;
     try {
       if (localStorage.getItem('tg-version') !== String(APP_VERSION)) {
         localStorage.setItem('tg-version', String(APP_VERSION));
@@ -185,6 +185,7 @@
         <select id="style"></select>
         <label style="text-transform:none;letter-spacing:0;margin-top:8px">Ritmo</label>
         <select id="rhythm"></select>
+        <label class="check" style="margin-top:8px"><input type="checkbox" id="leadSlide"> Slide del lead (portamento)</label>
       </div>
       <div class="group">
         <label>🧩 Forma</label>
@@ -310,10 +311,10 @@
     <div class="meta" id="meta"></div>
   </div>
 
-  <footer>El archivo <code>.mid</code> se puede arrastrar directamente a una pista de Logic Pro, Ableton, FL Studio, etc. · <span id="version">v19</span></footer>
+  <footer>El archivo <code>.mid</code> se puede arrastrar directamente a una pista de Logic Pro, Ableton, FL Studio, etc. · <span id="version">v20</span></footer>
 </div>
 
-<script src="engine.js?v=19"></script>
-<script src="app.js?v=19"></script>
+<script src="engine.js?v=20"></script>
+<script src="app.js?v=20"></script>
 </body>
 </html>

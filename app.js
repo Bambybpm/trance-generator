@@ -24,7 +24,7 @@
     bpm: 138, density: 0.7, seed: 1234, includeChords: true,
     progressionId: 'auto', progression: null, rhythm: 'auto',
     mode: 'melody', figure: 'updown',
-    section: 'none', includeDrums: false,
+    section: 'none', includeDrums: false, leadSlide: false,
   };
 
   const BUILT_INS = [
@@ -106,6 +106,7 @@
       includeChords: $('includeChords').checked,
       section: $('section').value,
       includeDrums: $('includeDrums').checked,
+      leadSlide: $('leadSlide').checked,
       progressionId: $('progPreset').value,
       progression: $('progPreset').value === 'custom' ? customProg : null,
     };
@@ -129,6 +130,7 @@
     $('includeChords').checked = o.includeChords;
     $('section').value = o.section || 'none';
     $('includeDrums').checked = !!o.includeDrums;
+    $('leadSlide').checked = !!o.leadSlide;
     if (o.progression) {
       customProg = o.progression.slice();
       $('progPreset').value = 'custom';
@@ -149,6 +151,7 @@
     p.set('ch', o.includeChords ? 1 : 0);
     if (o.section && o.section !== 'none') p.set('sec', o.section);
     if (o.includeDrums) p.set('dr', 1);
+    if (o.leadSlide) p.set('ls', 1);
     if (o.progression) p.set('pg', o.progression.join(','));
     else if (o.progressionId !== 'auto') p.set('pi', o.progressionId);
     return p.toString();
@@ -173,6 +176,7 @@
         includeChords: p.get('ch') !== '0',
         section: E.SECTION_DEFS[p.get('sec')] ? p.get('sec') : 'none',
         includeDrums: p.get('dr') === '1',
+        leadSlide: p.get('ls') === '1',
         progressionId: p.get('pi') || 'auto',
         progression: p.get('pg') ? p.get('pg').split(',').map((v) => clampInt(v, 0, 6, 0)) : null,
       };
@@ -392,7 +396,7 @@
     $('seed').value = Math.floor(Math.random() * 99999) + 1;
     generate();
   });
-  ['root', 'scale', 'style', 'rhythm', 'mode', 'figure', 'bars', 'octave', 'bpm', 'density', 'includeChords', 'section', 'includeDrums'].forEach((id) => {
+  ['root', 'scale', 'style', 'rhythm', 'mode', 'figure', 'bars', 'octave', 'bpm', 'density', 'includeChords', 'section', 'includeDrums', 'leadSlide'].forEach((id) => {
     $(id).addEventListener('change', () => {
       if (id === 'mode') $('figure').disabled = $('mode').value !== 'scale';
       generate();
@@ -648,7 +652,7 @@
         });
       } else {
         osc.type = isChord ? 'triangle' : 'sawtooth';
-        if (!isChord && song.meta.style === 'cantadita' && lastLeadFreq && n.start - lastLeadEnd <= 1) {
+        if (!isChord && song.meta.style === 'cantadita' && song.meta.leadSlide && lastLeadFreq && n.start - lastLeadEnd <= 1) {
           // slide de mákina: la nota entra deslizándose desde la anterior
           osc.frequency.setValueAtTime(lastLeadFreq, t);
           osc.frequency.exponentialRampToValueAtTime(freq, t + 0.07);
