@@ -21,6 +21,10 @@
     hijaz: { name: 'Hijaz (árabe)', steps: [0, 1, 4, 5, 7, 8, 10] },
     hijazkar: { name: 'Hijazkar (árabe)', steps: [0, 1, 4, 5, 7, 8, 11] },
     nawaAthar: { name: 'Nawa Athar (árabe)', steps: [0, 2, 3, 6, 7, 8, 11] },
+    bhairavi: { name: 'Bhairavi (india)', steps: [0, 1, 3, 5, 7, 8, 10] },
+    todi: { name: 'Todi (india)', steps: [0, 1, 3, 6, 7, 8, 11] },
+    marva: { name: 'Marva (india)', steps: [0, 1, 4, 6, 7, 9, 11] },
+    hungarianMinor: { name: 'Húngara menor (oscura)', steps: [0, 2, 3, 6, 7, 8, 11] },
   };
 
   const RHYTHMS = {
@@ -54,6 +58,7 @@
     'progressive': 'Progressive',
     'scale-run': 'Escala corrida (nota por nota)',
     'scale-arp': 'Arpegio de escala',
+    'acid': 'Ácido (303)',
   };
 
   const PROGRESSIONS = [
@@ -153,7 +158,15 @@
   function buildRhythm(style, density, rnd, role, variantIdx, rhythmOpt) {
     const onsets = [];
 
-    if (style === 'uplifting-arp') {
+    if (style === 'acid') {
+      // ácido: semicorcheas constantes; la semilla coloca los acentos (estilo 303)
+      const accents = [];
+      for (let s = 0; s < 16; s++) accents.push(s % 8 === 0 || rnd() < 0.22);
+      for (let s = 0; s < STEPS_PER_PHRASE; s++) {
+        const acc = accents[s % 16];
+        onsets.push({ step: s, len: 2, vel: acc ? 1.0 : (s % 4 === 0 ? 0.85 : 0.7) });
+      }
+    } else if (style === 'uplifting-arp') {
       for (let s = 0; s < STEPS_PER_PHRASE; s++) {
         onsets.push({ step: s, len: 1, vel: s % 4 === 0 ? 1.0 : 0.72 });
       }
@@ -281,7 +294,7 @@
       // ---- Estilos de rejilla: motor de MOTIVOS (repetición con variación) ----
       // una frase = motivo en el compás 1 + el mismo motivo transportado al
       // acorde del compás 2; Avar muta una nota, B sube el registro, ares resuelve
-      const gridStyle = o.style === 'pluck-melody' || o.style === 'sustained-lead' || o.style === 'progressive' || o.style === 'big-room';
+      const gridStyle = o.style === 'pluck-melody' || o.style === 'sustained-lead' || o.style === 'progressive' || o.style === 'big-room' || o.style === 'acid';
       let motifDegs = null;
       let gridBarOns = 0;
       let gridRoots = null;
@@ -314,6 +327,7 @@
                 move = pick(rnd, smooth ? [1, 1, -1, -1, 0] : [1, 1, -1, -1, 2, -2, 1]);
               }
               cur = clamp(cur + move, -2, 10); // ventana de registro: deja sitio para transportar
+              if (o.style === 'acid' && rnd() < 0.12) cur = clamp(cur + 7, -2, 15); // salto de octava 303
             }
             if (strongInBar) cur = nearestChordDegree(cur, chords); // también la primera nota si cae en fuerte
             m.push(cur);
@@ -785,7 +799,13 @@
     ]);
 
     const tracks = [tempoTrack];
-    tracks.push(trackChunk([{ delta: 0, data: [0xff, 0x03, ...vlqStr('Lead')] }, ...notesToEvents(song.notes, tps)]));
+    const leadEvents = [{ delta: 0, data: [0xff, 0x03, ...vlqStr('Lead')] }];
+    if (song.meta.style === 'acid') {
+      // portamento para el slide de 303 (respetado por Vital, Serum, Spire...)
+      leadEvents.push({ delta: 0, data: [0xb0, 65, 127] }); // portamento on
+      leadEvents.push({ delta: 0, data: [0xb0, 5, 40] });   // tiempo de portamento
+    }
+    tracks.push(trackChunk([...leadEvents, ...notesToEvents(song.notes, tps)]));
     if (song.chords.length) {
       tracks.push(trackChunk([{ delta: 0, data: [0xff, 0x03, ...vlqStr('Chords')] }, ...notesToEvents(song.chords, tps)]));
     }

@@ -36,6 +36,8 @@
     { name: '⭐ Canción uplifting completa', o: { bars: 40, style: 'pluck-melody', bpm: 138, progressionId: 'emocional' } },
     { name: '⭐ Gate psicodélico Hijazkar', o: { scale: 'hijazkar', style: 'gate', bpm: 145, bars: 8, density: 0.7 } },
     { name: '⭐ Impro sobre escala (Hijaz)', o: { mode: 'scale', figure: 'impro', scale: 'hijaz', bpm: 145, bars: 8 } },
+    { name: '⭐ Ácido oscuro (Frigio 145)', o: { style: 'acid', scale: 'phrygian', octave: -1, bpm: 145, bars: 8, density: 0.85, progressionId: 'tensa' } },
+    { name: '⭐ Raga nocturno (Bhairavi)', o: { scale: 'bhairavi', style: 'pluck-melody', bpm: 140, bars: 8, density: 0.6, progressionId: 'tensa' } },
   ];
 
   // ---------- Inicialización de controles ----------
@@ -217,6 +219,8 @@
   // ---------- Generación ----------
   function generate() {
     const o = opts();
+    drawKnob(knobs.bpm); drawKnob(knobs.dens);
+    syncModeTabs();
     lastUsedSeed = o.seed;
     song = o.mode === 'scale'
       ? E.generateScale(o)
@@ -245,8 +249,61 @@
     }
   }
 
-  $('bpm').addEventListener('input', () => $('bpmVal').textContent = $('bpm').value);
-  $('density').addEventListener('input', () => $('densVal').textContent = $('density').value + '%');
+  // ---------- Knobs (v11) ----------
+  function polar(cx, cy, r, deg) {
+    const a = (deg - 90) * Math.PI / 180;
+    return [cx + r * Math.cos(a), cy + r * Math.sin(a)];
+  }
+  function drawKnob(k) {
+    const input = k.input;
+    const t = (input.value - +input.min) / (+input.max - +input.min);
+    const end = -135 + t * 270;
+    const s = polar(40, 40, 30, -135);
+    const e = polar(40, 40, 30, end);
+    const large = end - -135 > 180 ? 1 : 0;
+    k.arc.setAttribute('d', 'M ' + s[0].toFixed(2) + ' ' + s[1].toFixed(2) +
+      ' A 30 30 0 ' + large + ' 1 ' + e[0].toFixed(2) + ' ' + e[1].toFixed(2));
+    k.mark.setAttribute('transform', 'rotate(' + end.toFixed(1) + ' 40 40)');
+    if (k.fmt) k.valEl.textContent = k.fmt(input.value);
+  }
+  function makeKnob(svgId, inputId, valId, fmt) {
+    const svg = $(svgId);
+    const k = {
+      input: $(inputId),
+      arc: svg.querySelector('.knob-arc'),
+      mark: svg.querySelector('.knob-mark'),
+      valEl: $(valId),
+      fmt,
+    };
+    let dragging = false, startY = 0, startVal = 0;
+    svg.addEventListener('pointerdown', (e) => {
+      dragging = true; startY = e.clientY; startVal = +k.input.value;
+      e.preventDefault();
+    });
+    svg.addEventListener('pointermove', (e) => {
+      if (!dragging) return;
+      const range = +k.input.max - +k.input.min;
+      let v = startVal + (startY - e.clientY) * range / 150;
+      v = Math.max(+k.input.min, Math.min(+k.input.max, v));
+      k.input.value = Math.round(v);
+      drawKnob(k);
+      k.input.dispatchEvent(new Event('input'));
+    });
+    window.addEventListener('pointerup', () => {
+      if (!dragging) return;
+      dragging = false;
+      k.input.dispatchEvent(new Event('change'));
+    });
+    drawKnob(k);
+    return k;
+  }
+  const knobs = {
+    bpm: makeKnob('bpmKnob', 'bpm', 'bpmVal', (v) => String(v)),
+    dens: makeKnob('densKnob', 'density', 'densVal', (v) => v + '%'),
+  };
+
+  $('bpm').addEventListener('input', () => { $('bpmVal').textContent = $('bpm').value; drawKnob(knobs.bpm); });
+  $('density').addEventListener('input', () => { $('densVal').textContent = $('density').value + '%'; drawKnob(knobs.dens); });
   $('randSeed').addEventListener('click', () => {
     $('seed').value = Math.floor(Math.random() * 99999) + 1;
     generate();
@@ -688,6 +745,33 @@
     setTimeout(() => $('status').textContent = '', 3000);
   });
 
+  // ---------- Chips de preset (v11) ----------
+  BUILT_INS.forEach((p) => {
+    const b = document.createElement('button');
+    b.className = 'chip';
+    b.textContent = p.name;
+    b.addEventListener('click', () => { applyOpts(p.o); generate(); });
+    $('presetChips').appendChild(b);
+  });
+
+  // ---------- Pestañas de modo (v11) ----------
+  function syncModeTabs() {
+    document.querySelectorAll('#modeTabs .tabbtn').forEach((b) =>
+      b.classList.toggle('active', b.dataset.mode === $('mode').value));
+  }
+  document.querySelectorAll('#modeTabs .tabbtn').forEach((b) => {
+    b.addEventListener('click', () => {
+      if ($('mode').value === b.dataset.mode) return;
+      $('mode').value = b.dataset.mode;
+      $('mode').dispatchEvent(new Event('change'));
+    });
+  });
+
+  // cerrar el menú de exportar al pulsar una opción
+  const exportMenu = $('exportMenu');
+  exportMenu.querySelectorAll('button').forEach((b) =>
+    b.addEventListener('click', () => { exportMenu.open = false; }));
+
   window.addEventListener('hashchange', () => {
     const o = decodeOpts(location.hash.replace(/^#/, ''));
     if (o) { applyOpts(o); generate(); }
@@ -699,6 +783,6 @@
   refreshPresetList();
   generate();
   // indicador de versión: si no pone v8, el navegador tiene una copia vieja en caché
-  $('status').textContent = '✓ v10 cargada';
+  $('status').textContent = '✓ v11 cargada';
   setTimeout(() => { if (!$('status').textContent.startsWith('ℹ')) $('status').textContent = ''; }, 3000);
 })();

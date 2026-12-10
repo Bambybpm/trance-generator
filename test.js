@@ -119,6 +119,8 @@ while (pos < buf.length && tracks < nTracks) {
       noteOns++; p += 2;
     } else if (status === 0x80) {
       noteOffs++; p += 2;
+    } else if (status === 0xb0) {
+      p += 2; // control change (portamento del estilo ácido)
     } else {
       check('evento desconocido ' + status.toString(16), false); p = end;
     }
@@ -185,6 +187,28 @@ const contourDeg = (b) => {
 const c0 = contourDeg(0), c1 = contourDeg(1);
 const match = c0.filter((s, i) => s === c1[i]).length;
 check(`motivo: el compás 2 repite el contorno del 1 en grados (${match}/${c0.length} intervalos)`, match >= c0.length - 2);
+
+// 7e. Estilo ácido: hipnótico, varía con la semilla, notas en escala, acentos y CCs
+const acidBase = { rootPc: 9, scale: 'phrygian', style: 'acid', rhythm: 'auto', bars: 8, bpm: 145, density: 0.85, octave: -1, progression: [0, 0, 5, 4] };
+const acidSong = E.generate(Object.assign({}, acidBase, { seed: 1234 }));
+check('ácido: genera notas', acidSong.notes.length > 0);
+check('ácido: semillas distintas → melodías distintas',
+  JSON.stringify(E.generate(Object.assign({}, acidBase, { seed: 1 }))) !== JSON.stringify(E.generate(Object.assign({}, acidBase, { seed: 2 }))));
+check('ácido: determinista',
+  JSON.stringify(E.generate(Object.assign({}, acidBase, { seed: 1 }))) === JSON.stringify(E.generate(Object.assign({}, acidBase, { seed: 1 }))));
+const phrygSteps = E.SCALES.phrygian.steps;
+check('ácido: notas dentro de la escala', acidSong.notes.every((n) => phrygSteps.includes((((n.midi - 60 - 9) % 12) + 12) % 12)));
+check('ácido: acentos presentes (vel alta en ≥8 notas por frase)', acidSong.notes.filter((n) => n.vel >= 100).length >= 8);
+const acidMidi = Buffer.from(E.buildMidiFile(acidSong));
+check('ácido: MIDI incluye CC de portamento (176, 65)', acidMidi.includes(176) && acidMidi.includes(65));
+check('ácido: parseo binario sin fallos', failures === 0);
+
+// 7f. Escalas nuevas: generan y están dentro de sí mismas
+for (const sc of ['bhairavi', 'todi', 'marva', 'hungarianMinor']) {
+  const sg = E.generate({ rootPc: 2, scale: sc, style: 'pluck-melody', bars: 8, seed: 99, density: 0.7 });
+  const st = E.SCALES[sc].steps;
+  check(`${sc}: genera notas en su escala`, sg.notes.length > 0 && sg.notes.every((n) => st.includes((((n.midi - 60 - 2) % 12) + 12) % 12)));
+}
 
 // 8. Guardar ejemplo
 fs.writeFileSync('ejemplo.mid', buf);

@@ -20,7 +20,9 @@ Las melodías **no son aleatorias**: se construyen con estructura musical real:
 - La **semilla** hace cada melodía reproducible: la misma semilla produce siempre la misma melodía
 
 ### Estilos
-Uplifting arpegio · Pluck melódico · Lead sostenido · Trance gate · Big room · Psytrance · Progressive · **Escala corrida (nota por nota)** · **Arpegio de escala**
+Uplifting arpegio · Pluck melódico · Lead sostenido · Trance gate · Big room · Psytrance · Progressive · **Escala corrida (nota por nota)** · **Arpegio de escala** · **Ácido (303)**
+
+El estilo **Ácido (303)** genera riffs tipo TB-303 con acentos decididos por la semilla (nunca random: la misma semilla reproduce siempre el mismo riff), saltos de octava ocasionales y un patrón que evoluciona compás a compás. El MIDI exportado incluye **CC 65 + CC 5 (portamento)** para que Vital, Serum 2 o Spire hagan el *slide* característico: carga un preset de ácido con glide 40-60 ms y modo mono.
 
 Los estilos melódicos (Pluck, Lead sostenido, Progressive, Big room) usan un **motor de motivos**: componen una frase corta y la repiten transportada al acorde siguiente (secuencia), con una sola nota de variación, contraste de registro en la sección B y resolución final. Así las melodías enganchan en vez de sonar aleatorias.
 
@@ -28,7 +30,7 @@ Los estilos melódicos (Pluck, Lead sostenido, Progressive, Big room) usan un **
 Además del modo Auto: Corcheas · Semicorcheas · Síncopa · Contratiempo — forzan la rejilla rítmica de los estilos de frase
 
 ### Presets incluidos
-8 combinaciones afinadas listas para usar: Uplifting clásico 138, Psytrance Hijaz 145, Escala corrida, Arpegio de escala, Progressive hipnótico, Lead sostenido emotivo, Canción uplifting completa y Gate psicodélico Hijazkar
+Combinaciones afinadas listas para usar como **chips** en la parte superior (un clic y listo): Uplifting clásico 138, Psytrance Hijaz 145, Escala corrida, Arpegio de escala, Progressive hipnótico, Lead sostenido emotivo, Canción uplifting completa, Gate psicodélico Hijazkar, Impro sobre escala, **Ácido oscuro (Frigio 145)** y **Raga nocturno (Bhairavi)**
 
 ### Modo canción (40 compases)
 Selecciona **Canción (40)** en compases y el motor construye una estructura completa:
@@ -36,11 +38,11 @@ Selecciona **Canción (40)** en compases y el motor construye una estructura com
 densidad e intensidad por sección — lista para producir encima.
 
 ### Escalas
-Menor natural · Menor armónica · Frigio · Dórico · Mayor · **Hijaz (árabe)** · **Hijazkar (árabe)** · **Nawa Athar (árabe)**
+Menor natural · Menor armónica · Frigio · Dórico · Mayor · **Hijaz (árabe)** · **Hijazkar (árabe)** · **Nawa Athar (árabe)** · **Bhairavi (india)** · **Todi (india)** · **Marva (india)** · **Húngara menor (oscura)**
 
 ### Modo escala
 
-Selecciona **Escala** en el selector "Modo" y elige figura:
+Selecciona la pestaña **🎼 Escala** y elige figura:
 
 - **Subir / Bajar / Subir y bajar** — la escala pura nota por nota, en corcheas
 - **Arpegio** — 1-3-5-8-5-3 sobre la tónica
