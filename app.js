@@ -206,7 +206,7 @@
     const secTxt = m.arrangement ? ' · estructura <b>' + m.sections.map((s) => s.name).join(' – ') + '</b>' : '';
     $('meta').innerHTML =
       `<b>${m.key}</b> · progresión <b>${progTxt}</b> · forma <b>${m.form}</b>${secTxt} · ` +
-      `${m.bars} compases · ${song.notes.length} notas · BPM ${m.bpm}`;
+      `${m.bars} compases · ${song.notes.length} notas · BPM ${m.bpm} · melodía <b>#${melodyId(song.notes)}</b>`;
     stop();
     syncChordCells();
     saveLast();
@@ -222,7 +222,11 @@
   ['root', 'scale', 'style', 'rhythm', 'bars', 'octave', 'bpm', 'density', 'includeChords'].forEach((id) => {
     $(id).addEventListener('change', generate);
   });
-  $('gen').addEventListener('click', generate);
+  // "Generar melodía" saca siempre una semilla nueva: cada pulsación, melodía nueva
+  $('gen').addEventListener('click', () => {
+    $('seed').value = Math.floor(Math.random() * 999999) + 1;
+    generate();
+  });
   $('play').addEventListener('click', () => (playing ? stop() : play()));
   $('export').addEventListener('click', exportMidi);
   $('exportLead').addEventListener('click', () => exportStem('lead'));
@@ -444,13 +448,20 @@
   }
 
   // ---------- Exportación ----------
+  function melodyId(notes) {
+    const s = JSON.stringify(notes);
+    let h = 5381;
+    for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0;
+    return (h >>> 0).toString(36).slice(0, 6);
+  }
+
   function downloadMidi(songPart, suffix) {
     const bytes = E.buildMidiFile(songPart);
     const blob = new Blob([bytes], { type: 'audio/midi' });
     const a = document.createElement('a');
     const key = songPart.meta.key.replace(/\s+/g, '-').replace('#', 's');
     a.href = URL.createObjectURL(blob);
-    a.download = `trance-${key}-${songPart.meta.bpm}bpm${suffix}-${Date.now()}.mid`;
+    a.download = `trance-${key}-${songPart.meta.bpm}bpm${suffix || '-' + melodyId(song.notes)}-${Date.now()}.mid`;
     a.click();
     URL.revokeObjectURL(a.href);
   }

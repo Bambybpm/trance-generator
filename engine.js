@@ -289,7 +289,12 @@
           walk = deg;
         } else if (useArpPattern) {
           const idx = arpTones[(on.step + p) % arpTones.length];
-          deg = chDegs[idx] + (Math.floor(on.step / 8) === 1 ? 7 : 0);
+          if (o.style === 'psytrance') {
+            // galope con stab de octava al final de cada medio compás
+            deg = chDegs[idx] + ((on.step % 8) >= 6 ? 7 : 0);
+          } else {
+            deg = chDegs[idx] + (Math.floor(on.step / 8) === 1 ? 7 : 0);
+          }
         } else {
           if (role === 'Avar' && phraseCache) {
             deg = phraseCache[onsetsDeg.length] + (rnd() < 0.35 ? pick(rnd, [1, -1]) : 0);
@@ -329,10 +334,10 @@
         let midi = midiOfDegree(o.rootPc, steps, deg);
         midi = fitRange(midi, low, high);
 
-        // arco de tensión a lo largo de la sección de 8 compases
+        // velocidad: acento del patrón rítmico + arco de tensión de la sección
         const sectionProgress = (globalStep % 128) / 128;
-        let vel = 84 + Math.round(18 * Math.sin(Math.PI * sectionProgress));
-        if (strong) vel += 8;
+        let vel = Math.round(70 + 26 * on.vel) + Math.round(10 * Math.sin(Math.PI * sectionProgress));
+        if (strong) vel += 6;
         if (role === 'ares' && on === rhythm[rhythm.length - 1]) vel = 106;
 
         notes.push({
