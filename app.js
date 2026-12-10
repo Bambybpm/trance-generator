@@ -334,6 +334,13 @@
 
   $('bpm').addEventListener('input', () => { $('bpmVal').textContent = $('bpm').value; drawKnob(knobs.bpm); });
   $('density').addEventListener('input', () => { $('densVal').textContent = $('density').value + '%'; drawKnob(knobs.dens); });
+  // ↺ Reset: configuración de fábrica (no borra presets guardados)
+  $('resetAll').addEventListener('click', () => {
+    applyOpts(Object.assign({}, DEFAULTS));
+    generate();
+    $('status').textContent = '↺ Configuración de fábrica restaurada';
+    setTimeout(() => { if ($('status').textContent.startsWith('↺')) $('status').textContent = ''; }, 3000);
+  });
   $('randSeed').addEventListener('click', () => {
     $('seed').value = Math.floor(Math.random() * 99999) + 1;
     generate();
@@ -930,6 +937,6 @@
   refreshPresetList();
   generate();
   // indicador de versión: si no pone v8, el navegador tiene una copia vieja en caché
-  $('status').textContent = '✓ v15 cargada';
+  $('status').textContent = '✓ v16 cargada';
   setTimeout(() => { if (!$('status').textContent.startsWith('ℹ')) $('status').textContent = ''; }, 3000);
 })();
