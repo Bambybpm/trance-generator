@@ -28,18 +28,18 @@
   };
 
   const BUILT_INS = [
-    { name: '⭐ Uplifting clásico 138', g: 'clasicos', o: { scale: 'minor', style: 'uplifting-arp', bpm: 138, bars: 8, density: 0.7, progressionId: 'clasica' } },
-    { name: '⭐ Psytrance Hijaz 145', g: 'clasicos', o: { scale: 'hijaz', style: 'psytrance', bpm: 145, bars: 8, density: 0.95, octave: 1, progressionId: 'ascendente' } },
-    { name: '⭐ Escala corrida (nota por nota)', g: 'explorar', o: { style: 'scale-run', bars: 8, density: 0.8, bpm: 140 } },
-    { name: '⭐ Arpegio de escala sube-baja', g: 'explorar', o: { style: 'scale-arp', bars: 8, bpm: 138, progressionId: 'epica' } },
-    { name: '⭐ Progressive hipnótico', g: 'clasicos', o: { scale: 'dorian', style: 'progressive', bpm: 132, bars: 16, density: 0.55 } },
-    { name: '⭐ Lead sostenido emotivo', g: 'clasicos', o: { scale: 'harmonicMinor', style: 'sustained-lead', bpm: 140, bars: 8, density: 0.5 } },
-    { name: '⭐ Canción uplifting completa', g: 'clasicos', o: { bars: 40, style: 'pluck-melody', bpm: 138, progressionId: 'emocional' } },
-    { name: '⭐ Gate psicodélico Hijazkar', g: 'explorar', o: { scale: 'hijazkar', style: 'gate', bpm: 145, bars: 8, density: 0.7 } },
-    { name: '⭐ Impro sobre escala (Hijaz)', g: 'explorar', o: { mode: 'scale', figure: 'impro', scale: 'hijaz', bpm: 145, bars: 8 } },
-    { name: '⭐ Ácido oscuro (Frigio 145)', g: 'explorar', o: { style: 'acid', scale: 'phrygian', octave: -1, bpm: 145, bars: 8, density: 0.85, progressionId: 'tensa' } },
-    { name: '⭐ Raga nocturno (Bhairavi)', g: 'explorar', o: { scale: 'bhairavi', style: 'pluck-melody', bpm: 140, bars: 8, density: 0.6, progressionId: 'tensa' } },
-    { name: '⭐ Cantadita mákina (140)', g: 'clasicos', o: { style: 'cantadita', scale: 'minor', bpm: 140, bars: 8, density: 0.7, progressionId: 'epica' } },
+    { name: 'Uplifting clásico 138', g: 'clasicos', o: { scale: 'minor', style: 'uplifting-arp', bpm: 138, bars: 8, density: 0.7, progressionId: 'clasica' } },
+    { name: 'Psytrance Hijaz 145', g: 'clasicos', o: { scale: 'hijaz', style: 'psytrance', bpm: 145, bars: 8, density: 0.95, octave: 1, progressionId: 'ascendente' } },
+    { name: 'Escala corrida (nota por nota)', g: 'explorar', o: { style: 'scale-run', bars: 8, density: 0.8, bpm: 140 } },
+    { name: 'Arpegio de escala sube-baja', g: 'explorar', o: { style: 'scale-arp', bars: 8, bpm: 138, progressionId: 'epica' } },
+    { name: 'Progressive hipnótico', g: 'clasicos', o: { scale: 'dorian', style: 'progressive', bpm: 132, bars: 16, density: 0.55 } },
+    { name: 'Lead sostenido emotivo', g: 'clasicos', o: { scale: 'harmonicMinor', style: 'sustained-lead', bpm: 140, bars: 8, density: 0.5 } },
+    { name: 'Canción uplifting completa', g: 'clasicos', o: { bars: 40, style: 'pluck-melody', bpm: 138, progressionId: 'emocional' } },
+    { name: 'Gate psicodélico Hijazkar', g: 'explorar', o: { scale: 'hijazkar', style: 'gate', bpm: 145, bars: 8, density: 0.7 } },
+    { name: 'Impro sobre escala (Hijaz)', g: 'explorar', o: { mode: 'scale', figure: 'impro', scale: 'hijaz', bpm: 145, bars: 8 } },
+    { name: 'Ácido oscuro (Frigio 145)', g: 'explorar', o: { style: 'acid', scale: 'phrygian', octave: -1, bpm: 145, bars: 8, density: 0.85, progressionId: 'tensa' } },
+    { name: 'Raga nocturno (Bhairavi)', g: 'explorar', o: { scale: 'bhairavi', style: 'pluck-melody', bpm: 140, bars: 8, density: 0.6, progressionId: 'tensa' } },
+    { name: 'Cantadita mákina (140)', g: 'clasicos', o: { style: 'cantadita', scale: 'minor', bpm: 140, bars: 8, density: 0.7, progressionId: 'epica' } },
   ];
 
   // ---------- Inicialización de controles ----------
@@ -1165,8 +1165,8 @@
 
   // ---------- Chips de preset (v11) · agrupados por categoría (v42) ----------
   const PRESET_GROUPS = {
-    clasicos: '⭐ Clásicos que funcionan',
-    explorar: '🎛 Explorar / experimentar',
+    clasicos: 'Clásicos que funcionan',
+    explorar: 'Explorar / experimentar'
   };
   const presetGroupGrids = {};
   Object.entries(PRESET_GROUPS).forEach(([k, label]) => {
@@ -1192,7 +1192,7 @@
       applyOpts(p.o);
       $('seed').value = seed;
       generate();
-      $('status').textContent = '⭐ Preset cargado: ' + p.name;
+      $('status').textContent = '✓ Preset cargado: ' + p.name;
     });
     presetGroupGrids[p.g || 'clasicos'].appendChild(b);
   });
@@ -1223,13 +1223,15 @@
   // ---------- v32: pantalla de ayuda contextual ----------
   // Pasando el cursor por cualquier control, la pantalla inferior explica para qué sirve
   const HELP = {
-    '#panelPresets': ['⭐ Punto de partida', 'Combos ya afinados (chips) y tus presets guardados. Empieza por aquí si no sabes por dónde: un clic y tienes una base que funciona.'],
+    '#panelPresets': ['Punto de partida', 'Combos ya afinados (chips) y tus presets guardados. Empieza por aquí si no sabes por dónde: un clic y tienes una base que funciona.'],
     '#panelStudio': ['🎛 Estudio', 'El corazón de la app: tonalidad, escala, estilo, ritmo, MIDI externo, forma y azar.'],
     '#panelForm': ['🧩 Forma & progresión', 'Tonalidad, escala, compases y la progresión de acordes: 4 grados que se repiten. Cambia uno y la melodía se rehace encajando con el nuevo acorde al momento.'],
     '#panelChar': ['🎛 Carácter', 'El modo (Melodía, Escala o Coros), el estilo, el ritmo y la semilla que da personalidad a la melodía.'],
     '#panelMidi': ['📁 MIDI externo', 'Carga, varía y recupera tu propio archivo .mid. El LED se enciende cuando hay un MIDI cargado.'],
+    '#presetMenu': ['Banco de presets', 'Abre el menú con los 12 puntos de partida agrupados en "Clásicos" y "Explorar". Un clic y la melodía se genera con ese combo.'],
+    '#zoomMenu': ['Vista: zoom y pantalla completa', 'Amplía o reduce toda la interfaz (se recuerda entre sesiones), vuelve al 100% o ponla a pantalla completa.'],
     '#panelActions': ['⚡ Acciones', 'Generar, reproducir con bombo, editar el piano roll y exportar todo a MIDI o WAV.'],
-    '.chip': ['⭐ Preset de punto de partida', 'Un combo completo (tonalidad, escala, estilo y progresión) afinado de antemano. Un clic y ya tienes base sobre la que ajustar.'],
+    '.chip': ['Preset de punto de partida', 'Un combo completo (tonalidad, escala, estilo y progresión) afinado de antemano. Un clic y ya tienes base sobre la que ajustar.'],
     '#presetList': ['Cargar preset', 'Carga uno de tus presets guardados (se guardan en este navegador).'],
     '#copyLink': ['🔗 Copiar enlace', 'Copia una URL con tu configuración dentro: quien la abra verá exactamente tu melodía y tus ajustes.'],
     '#presetName': ['Nombre del preset', 'Escribe aquí el nombre con el que guardarás la configuración actual.'],
@@ -1356,14 +1358,48 @@
     contarYMostrar();
   }
 
+  // ---------- v43: menú de vista — zoom + pantalla completa ----------
+  function setupViewMenu() {
+    const menu = $('zoomMenu');
+    if (!menu) return;
+    let z = 100;
+    try { z = parseInt(localStorage.getItem('tg-zoom'), 10) || 100; } catch (e) {}
+    const apply = () => {
+      try { document.body.style.zoom = z === 100 ? '' : String(z / 100); } catch (e) {}
+      try { localStorage.setItem('tg-zoom', String(z)); } catch (e) {}
+    };
+    apply();
+    const step = (d) => {
+      z = Math.max(60, Math.min(160, z + d));
+      apply();
+      menu.open = false;
+      $('status').textContent = 'Zoom: ' + z + '%';
+      setTimeout(() => { if (!$('status').textContent.startsWith('\u2139')) $('status').textContent = ''; }, 3000);
+    };
+    $('zoomIn').addEventListener('click', () => step(10));
+    $('zoomOut').addEventListener('click', () => step(-10));
+    $('zoomReset').addEventListener('click', () => {
+      z = 100; apply(); menu.open = false;
+      $('status').textContent = 'Zoom ajustado al 100%';
+      setTimeout(() => { if (!$('status').textContent.startsWith('\u2139')) $('status').textContent = ''; }, 3000);
+    });
+    $('zoomFull').addEventListener('click', () => {
+      menu.open = false;
+      const d = document.documentElement;
+      if (!document.fullscreenElement) { if (d.requestFullscreen) d.requestFullscreen().catch(() => {}); }
+      else if (document.exitFullscreen) document.exitFullscreen();
+    });
+  }
+
   // ---------- Arranque ----------
   initHelp();
+  setupViewMenu();
   setupVisitorCounter();
   loadInitial();
   syncChordCells();
   refreshPresetList();
   generate();
   // indicador de versión: si no pone v8, el navegador tiene una copia vieja en caché
-  $('status').textContent = '✓ v42 cargada';
+  $('status').textContent = '✓ v43 cargada';
   setTimeout(() => { if (!$('status').textContent.startsWith('ℹ')) $('status').textContent = ''; }, 3000);
 })();
