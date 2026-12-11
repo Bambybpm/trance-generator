@@ -282,6 +282,7 @@ const bufD = E.buildMidiFile({ notes: [], chords: [], drums: sdrop.drums, meta: 
   const anchor = E.generate({ rootPc: 9, scale: 'minor', style: 'cantadita', bars: 8, seed: 3131, density: 0.7 });
   const groupStarts = anchor.notes.filter((n, i) => i === 0 || n.start - anchor.notes[i - 1].start >= 4);
   check('cantadita: los grupos empiezan en tiempo fuerte', groupStarts.every((n) => (n.start % 16) % 4 === 0));
+  check('cantadita: sílabas siempre en corcheas (ninguna posición impar)', anchor.notes.every((n) => n.start % 2 === 0));
 }
 
 // 7j. Selector de ritmo: override global sobre todos los estilos
