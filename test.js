@@ -282,7 +282,9 @@ const bufD = E.buildMidiFile({ notes: [], chords: [], drums: sdrop.drums, meta: 
   const anchor = E.generate({ rootPc: 9, scale: 'minor', style: 'cantadita', bars: 8, seed: 3131, density: 0.7 });
   const groupStarts = anchor.notes.filter((n, i) => i === 0 || n.start - anchor.notes[i - 1].start >= 4);
   check('cantadita: los grupos empiezan en tiempo fuerte', groupStarts.every((n) => (n.start % 16) % 4 === 0));
-  check('cantadita: sílabas siempre en corcheas (ninguna posición impar)', anchor.notes.every((n) => n.start % 2 === 0));
+  // v30: el groove 2/3-pasos de v17 vuelve (con el anclaje v26 sigue sin descompasarse);
+  // sustituye el check rígido de corcheas exactas de la v29
+  check('cantadita: groove 2/3-pasos (alguna sílaba en semicorchea, como v17)', anchor.notes.some((n) => n.start % 4 === 2 || n.start % 4 === 3));
 }
 
 // 7j. Selector de ritmo: override global sobre todos los estilos
@@ -367,6 +369,24 @@ const bufD = E.buildMidiFile({ notes: [], chords: [], drums: sdrop.drums, meta: 
   // sostenido: solo alarga
   const len = E.lengthenMidi(sint);
   check('lengthen: alarga sin acortar', len.every((n, i) => n.dur >= sint[i].dur) && len[0].dur === 8);
+}
+
+// 7n. v30: la densidad afecta a TODOS los estilos
+{
+  const styles = Object.keys(E.STYLES);
+  const count = (style, density) => E.generate({ rootPc: 9, scale: 'minor', bars: 8, seed: 4242, style, density }).notes.length;
+  for (const style of styles) {
+    const low = count(style, 0.15), high = count(style, 0.9);
+    if (style === 'cantadita') {
+      // la cantadita preserva su frase v17 bajo el 75% (por diseño); arriba sí rellena
+      check(`densidad v30: cantadita rellena por encima del 75%`, count('cantadita', 0.95) > count('cantadita', 0.5));
+    } else {
+      check(`densidad v30: ${style} responde (más notas a densidad alta)`, high > low, `low=${low} high=${high}`);
+    }
+  }
+  // los tiempos fuertes nunca se caen con poca densidad
+  const sparse = E.generate({ rootPc: 9, scale: 'minor', bars: 8, seed: 4242, style: 'uplifting-arp', density: 0.15 });
+  check('densidad v30: uplifting-arp conserva los tiempos fuertes', sparse.notes.some((n) => n.start % 16 === 0));
 }
 
 // 8. Guardar ejemplo

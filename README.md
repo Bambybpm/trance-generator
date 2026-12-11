@@ -26,7 +26,7 @@ El estilo **Ácido (303)** genera riffs tipo TB-303 con acentos decididos por la
 
 La casilla **"Notas largas (sostenido)"** (grupo Carácter) aplica el alargado del Lead sostenido a **cualquier estilo**: las notas se estiran (hasta 8 pasos en el primer tiempo del compás, 4 en el resto). Solo alarga, nunca acorta (fix v24) — ideal para melodías flotantes con reverb y delay. Los chips ⭐ de presets conservan tu semilla actual y avisan en el panel de estado.
 
-El estilo **Cantadita (mákina)** genera frases melódicas con sílabas y respiros, como las cantadas de la mákina. Cada grupo de sílabas arranca en un tiempo fuerte del compás, todas las sílabas caen en corcheas exactas y las notas no invaden la frase siguiente (v26/v29): la frase canta clavada al bombo. Y para volver a generar melodías del motor tras cargar un MIDI, basta con pulsar **Generar** o 🎲 (no hace falta resetear). La **densidad** no toca la frase hasta el 75% (la frase cantada clásica, la que engancha); por encima, la rellena con notas de paso en semicorcheas y respiros más cortos (de aireada a rellenona). El **slide (portamento)** es opcional con la casilla "Slide del lead" — por defecto está desactivada, y el estilo **Ácido (303)** sigue llevando siempre su slide de serie.
+El estilo **Cantadita (mákina)** genera frases melódicas con sílabas y respiros, como las cantadas de la mákina. Cada grupo de sílabas arranca en un tiempo fuerte del compás y las notas no invaden la frase siguiente (v26): la frase canta clavada al bombo. El groove es el de siempre (sílabas de 2, a veces 3 pasos, como en la v17 — restaurado en la v30 con el anclaje de compás intacto). Y para volver a generar melodías del motor tras cargar un MIDI, basta con pulsar **Generar** o 🎲 (no hace falta resetear). La **densidad** no toca la frase hasta el 75% (la frase cantada clásica, la que engancha); por encima, la rellena con notas de paso en semicorcheas y respiros más cortos (de aireada a rellenona). El **slide (portamento)** es opcional con la casilla "Slide del lead" — por defecto está desactivada, y el estilo **Ácido (303)** sigue llevando siempre su slide de serie.
 
 Los estilos melódicos (Pluck, Lead sostenido, Progressive, Big room) usan un **motor de motivos**: componen una frase corta y la repiten transportada al acorde siguiente (secuencia), con una sola nota de variación, contraste de registro en la sección B y resolución final. Así las melodías enganchan en vez de sonar aleatorias.
 
@@ -91,7 +91,13 @@ Ideal para ensayar la escala, practicar o crear intro/rolls a partir de ella.
 | Stems separados | Exporta solo el lead o solo los acordes, cada uno en su `.mid` |
 | Variaciones | 4 MIDI de golpe: original, aguda, suave y gate — misma melodía, distintos papeles (lead, respuesta...) |
 | Exportar lote | Genera y descarga 5, 10 o 20 melodías distintas de una vez con tu configuración actual |
-| Controles | Tonalidad, escala, estilo, compases (4/8/16), octava, BPM 120–150, densidad, semilla |
+| Controles | Tonalidad, escala, estilo, compases (4/8/16), octava, BPM 120–150, densidad, semilla — la densidad afecta a todos los estilos (v30) |
+
+### Interfaz horizontal + LEDs (v30)
+Layout en dos columnas para aprovechar la pantalla en horizontal (menos scroll vertical; en pantallas estrechas vuelve a apilarse solo). **LEDs de estado**: cada casilla activa se ilumina en verde, el grupo MIDI externo enciende su LED cuando hay un `.mid` cargado y el botón Reproducir se pone rojo mientras suena.
+
+### Densidad en todos los estilos (v30)
+El knob de **densidad** ahora controla el relleno en los 11 estilos: en *Uplifting arpegio*, *Psytrance*, *Trance gate* y *Ácido (303)* se caen las notas débiles (semicorcheas y contratiempos) cuando lo bajas, y los tiempos fuertes nunca desaparecen. La cantadita mantiene su frase clásica bajo el 75% y se rellena por encima.
 
 ## Plugin para Logic Pro (Scripter)
 

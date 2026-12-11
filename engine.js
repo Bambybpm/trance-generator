@@ -197,7 +197,9 @@
             onsets.push({ step: s + 1, len: 1, vel: 0.55 + rnd() * 0.15 });
             s += 1;
           }
-          s += 2; // fix v29: sílabas siempre en corcheas exactas (antes alguna caía en semicorchea y sonaba descompasada)
+          // v30: groove de v17 de vuelta (grupo de 2, a veces 3 pasos) — era el encanto;
+          // el anclaje v26 (snap a tiempo fuerte tras el respiro) evita el descompase
+          s += 2 + (rnd() > 0.7 ? 1 : 0);
         }
         // respiro: solo se acorta con densidad alta
         s += Math.max(1, 3 + Math.floor(rnd() * 4) - shortRest);
@@ -211,14 +213,21 @@
       for (let s = 0; s < 16; s++) accents.push(s % 8 === 0 || rnd() < 0.22);
       for (let s = 0; s < STEPS_PER_PHRASE; s++) {
         const acc = accents[s % 16];
+        // v30: la densidad ahora controla cuántas semicorcheas débiles suenan
+        if (s % 4 !== 0 && !acc && rnd() > density) continue;
         onsets.push({ step: s, len: 2, vel: acc ? 1.0 : (s % 4 === 0 ? 0.85 : 0.7) });
       }
     } else if (style === 'uplifting-arp') {
       for (let s = 0; s < STEPS_PER_PHRASE; s++) {
+        // v30: densidad activa — los tiempos fuertes siempre suenan, las semicorcheas
+        // débiles se van cayendo cuando bajas la densidad
+        if (s % 4 !== 0 && rnd() > density + 0.25) continue;
         onsets.push({ step: s, len: 1, vel: s % 4 === 0 ? 1.0 : 0.72 });
       }
     } else if (style === 'psytrance') {
       for (let s = 0; s < STEPS_PER_PHRASE; s++) {
+        // v30: densidad activa — tiempos fuertes siempre, off-beats se van cayendo
+        if (s % 4 !== 0 && rnd() > density + 0.25) continue;
         onsets.push({ step: s, len: 1, vel: s % 2 === 1 ? 0.95 : 0.7 });
       }
     } else if (style === 'scale-run' || style === 'scale-arp') {
@@ -232,6 +241,8 @@
         ? [2, 3, 6, 7, 10, 11, 14, 15]
         : [0, 1, 4, 5, 8, 9, 12, 13, 14, 15];
       for (const s of pairs) {
+        // v30: densidad activa — los pares fuertes aguantan, los débiles dependen de ella
+        if (s % 4 !== 0 && rnd() > density + 0.35) continue;
         onsets.push({ step: s, len: 2, vel: s % 4 === 0 ? 0.95 : 0.78 });
       }
     } else if (style === 'big-room') {
