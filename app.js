@@ -265,7 +265,7 @@
         meta: Object.assign({}, base.meta, {
           bars: barsImp,
           totalSteps: barsImp * E.STEPS_PER_BAR,
-          form: '📂 ' + (importedName || 'MIDI cargado'),
+          form: importedName || 'MIDI cargado',
         }),
       };
     }
@@ -278,17 +278,17 @@
     const secTxt = m.arrangement ? ' · estructura <b>' + m.sections.map((s) => s.name).join(' – ') + '</b>' : '';
     $('meta').innerHTML =
       `<b>${m.key}</b> · progresión <b>${progTxt}</b> · forma <b>${m.form}</b>${secTxt} · ` +
-      `${m.bars} compases · ${song.notes.length} notas · BPM ${m.bpm}${(song.drums && song.drums.length) ? ' · 🥁 batería' : ''}${song.voices ? ' · 👥 coros SATB' : ''} · melodía <b>#${melodyId(song.notes)}</b>`;
+      `${m.bars} compases · ${song.notes.length} notas · BPM ${m.bpm}${(song.drums && song.drums.length) ? ' · batería' : ''}${song.voices ? ' · coros SATB' : ''} · melodía <b>#${melodyId(song.notes)}</b>`;
     stop();
     syncChordCells();
     saveLast();
-    // con 🔁 Loop activo, los cambios se oyen al instante: reinicia con la nueva melodía
+    // con  Loop activo, los cambios se oyen al instante: reinicia con la nueva melodía
     if (wasPlaying && $('loop').checked) play();
     history.replaceState(null, '', '#' + encodeOpts(opts()));
     // aviso: las figuras puras de escala son ejercicios fijos (no usan la semilla)
     clearTimeout(hintTimer);
     if (o.mode === 'scale' && E.PURE_FIGURES && E.PURE_FIGURES.includes(o.figure)) {
-      $('status').textContent = 'ℹ️ "' + E.FIGURES[o.figure] + '" es un ejercicio fijo: la semilla no lo cambia. Elige Impro o Variación para que la semilla cree variaciones.';
+      $('status').textContent = 'ℹ "' + E.FIGURES[o.figure] + '" es un ejercicio fijo: la semilla no lo cambia. Elige Impro o Variación para que la semilla cree variaciones.';
       hintTimer = setTimeout(() => $('status').textContent = '', 6000);
     } else if ($('status').textContent.includes('ejercicio fijo')) {
       $('status').textContent = '';
@@ -360,7 +360,7 @@
 
   $('bpm').addEventListener('input', () => { $('bpmVal').textContent = $('bpm').value; drawKnob(knobs.bpm); });
   $('density').addEventListener('input', () => { $('densVal').textContent = $('density').value + '%'; drawKnob(knobs.dens); });
-  // ---------- 🎲 Sorpréndeme: combos afinados al azar ----------
+  // ----------  Sorpréndeme: combos afinados al azar ----------
   const SURPRISE_STYLES = {
     'uplifting-arp': { bpm: [136, 142], oct: [0], dens: [0.6, 0.85] },
     'pluck-melody': { bpm: [136, 145], oct: [0, 1], dens: [0.55, 0.8] },
@@ -400,20 +400,20 @@
       progressionId: progIds[Math.floor(Math.random() * progIds.length)],
     });
     generate();
-    $('status').textContent = '🎲 ' + E.STYLES[style] + ' · ' + E.SCALES[scale].name + ' · ' + bpm + ' BPM';
+    $('status').textContent = E.STYLES[style] + ' · ' + E.SCALES[scale].name + ' · ' + bpm + ' BPM';
   });
 
-  // ↺ Reset: configuración de fábrica (no borra presets guardados)
+  //  Reset: configuración de fábrica (no borra presets guardados)
   $('resetAll').addEventListener('click', () => {
     applyOpts(Object.assign({}, DEFAULTS));
     imported = null; importedBase = null; lastImpOct = 0; $('midiOriginal').disabled = true; syncMidiLed();
     generate();
-    $('status').textContent = '↺ Configuración de fábrica restaurada';
-    setTimeout(() => { if ($('status').textContent.startsWith('↺')) $('status').textContent = ''; }, 3000);
+    $('status').textContent = 'Configuración de fábrica restaurada';
+    setTimeout(() => { if ($('status').textContent.startsWith('\u2139')) $('status').textContent = ''; }, 3000);
   });
   $('randSeed').addEventListener('click', () => {
     // v29: generar una melodía nueva saca el MIDI externo (no hace falta resetear)
-    if (imported) { imported = null; importedBase = null; $('midiOriginal').disabled = true; syncMidiLed(); $('status').textContent = '🎼 MIDI externo retirado: generando con el motor'; }
+    if (imported) { imported = null; importedBase = null; $('midiOriginal').disabled = true; syncMidiLed(); $('status').textContent = 'MIDI externo retirado: generando con el motor'; }
     $('seed').value = Math.floor(Math.random() * 99999) + 1;
     generate();
   });
@@ -427,7 +427,7 @@
   // "Generar": si escribiste una semilla nueva, la usa; si no, saca una nueva
   $('gen').addEventListener('click', () => {
     // v29: generar una melodía nueva saca el MIDI externo (no hace falta resetear)
-    if (imported) { imported = null; importedBase = null; $('midiOriginal').disabled = true; syncMidiLed(); $('status').textContent = '🎼 MIDI externo retirado: generando con el motor'; }
+    if (imported) { imported = null; importedBase = null; $('midiOriginal').disabled = true; syncMidiLed(); $('status').textContent = 'MIDI externo retirado: generando con el motor'; }
     const typed = +$('seed').value || 1;
     if (lastUsedSeed !== null && typed === lastUsedSeed) {
       $('seed').value = Math.floor(Math.random() * 999999) + 1;
@@ -768,7 +768,7 @@
     song.notes.forEach((n) => playNote(n, false, vocal));
     song.chords.forEach((n) => playNote(n, true, vocal));
 
-    // batería sintetizada en la escucha (se puede mutear con la casilla 🥁)
+    // batería sintetizada en la escucha (se puede mutear con la casilla )
     if (song.drums && song.drums.length && $('drumPlayback').checked) {
       let noiseBuf = null;
       const getNoise = () => {
@@ -823,7 +823,7 @@
     playRAF = requestAnimationFrame(tick);
 
     playTimer = setTimeout(() => {
-      // con 🔁 Loop activo, la reproducción se repite (y recoge los cambios hechos mientras sonaba)
+      // con  Loop activo, la reproducción se repite (y recoge los cambios hechos mientras sonaba)
       if (playing && $('loop').checked) play(); else stop();
     }, (song.meta.totalSteps * stepSec + 0.5) * 1000);
   }
@@ -1128,7 +1128,7 @@
       try {
         const parsed = E.parseMidi(new Uint8Array(r.result));
         const tr = parsed.tracks.find((t) => /lead/i.test(t.name)) || parsed.tracks.slice().sort((a, b) => b.notes.length - a.notes.length)[0];
-        if (!tr) { $('status').textContent = '⚠️ Ese MIDI no tiene notas'; return; }
+        if (!tr) { $('status').textContent = 'Ese MIDI no tiene notas'; return; }
         importedBase = tr.notes;
         lastImpOct = +$('octave').value;
         importedName = f.name.replace(/\.(midi?|MIDI?)$/, '');
@@ -1141,26 +1141,26 @@
         generate();
         $('midiOriginal').disabled = false;
         syncMidiLed();
-        $('status').textContent = '📂 MIDI cargado: ' + importedName + ' (' + imported.length + ' notas) — 🎲 variar, ↺ original, Generar/🎲 semilla para volver al motor';
+        $('status').textContent = 'MIDI cargado: ' + importedName + ' (' + imported.length + ' notas) — variar, original, Generar/ semilla para volver al motor';
       } catch (err) {
-        $('status').textContent = '⚠️ No se pudo leer ese archivo MIDI';
+        $('status').textContent = 'No se pudo leer ese archivo MIDI';
       }
     };
     r.readAsArrayBuffer(f);
   });
   $('midiVary').addEventListener('click', () => {
-    if (!importedBase) { $('status').textContent = 'ℹ️ Carga primero un MIDI en la sección 📂'; return; }
+    if (!importedBase) { $('status').textContent = 'Carga primero un MIDI en la sección MIDI externo'; return; }
     imported = E.varyMidi(importedBase, { seed: +$('seed').value || 1, rootPc: +$('root').value, scale: $('scale').value, fitScale: true, mutate: 0.35, prog: currentProgDegs() });
-    $('seed').value = (+$('seed').value || 1) + 1; // la siguiente 🎲 dará otra variación distinta
+    $('seed').value = (+$('seed').value || 1) + 1; // la siguiente  dará otra variación distinta
     generate();
-    $('status').textContent = '🎲 Variación del MIDI (' + importedName + ')';
+    $('status').textContent = 'Variación del MIDI (' + importedName + ')';
   });
   $('midiOriginal').addEventListener('click', () => {
     if (!importedBase) return;
     imported = importedBase.map((n) => Object.assign({}, n));
     lastImpOct = +$('octave').value;
     generate();
-    $('status').textContent = '↺ MIDI original restaurado';
+    $('status').textContent = 'MIDI original restaurado';
   });
 
   // ---------- Chips de preset (v11) · agrupados por categoría (v42) ----------
@@ -1224,23 +1224,23 @@
   // Pasando el cursor por cualquier control, la pantalla inferior explica para qué sirve
   const HELP = {
     '#panelPresets': ['Punto de partida', 'Combos ya afinados (chips) y tus presets guardados. Empieza por aquí si no sabes por dónde: un clic y tienes una base que funciona.'],
-    '#panelStudio': ['🎛 Estudio', 'El corazón de la app: tonalidad, escala, estilo, ritmo, MIDI externo, forma y azar.'],
-    '#panelForm': ['🧩 Forma & progresión', 'Tonalidad, escala, compases y la progresión de acordes: 4 grados que se repiten. Cambia uno y la melodía se rehace encajando con el nuevo acorde al momento.'],
-    '#panelChar': ['🎛 Carácter', 'El modo (Melodía, Escala o Coros), el estilo, el ritmo y la semilla que da personalidad a la melodía.'],
-    '#panelMidi': ['📁 MIDI externo', 'Carga, varía y recupera tu propio archivo .mid. El LED se enciende cuando hay un MIDI cargado.'],
+    '#panelStudio': ['Estudio', 'El corazón de la app: tonalidad, escala, estilo, ritmo, MIDI externo, forma y azar.'],
+    '#panelForm': ['Forma & progresión', 'Tonalidad, escala, compases y la progresión de acordes: 4 grados que se repiten. Cambia uno y la melodía se rehace encajando con el nuevo acorde al momento.'],
+    '#panelChar': ['Carácter', 'El modo (Melodía, Escala o Coros), el estilo, el ritmo y la semilla que da personalidad a la melodía.'],
+    '#panelMidi': ['MIDI externo', 'Carga, varía y recupera tu propio archivo .mid. El LED se enciende cuando hay un MIDI cargado.'],
     '#presetMenu': ['Banco de presets', 'Abre el menú con los 12 puntos de partida agrupados en "Clásicos" y "Explorar". Un clic y la melodía se genera con ese combo.'],
     '#zoomMenu': ['Vista: zoom y pantalla completa', 'Amplía o reduce toda la interfaz (se recuerda entre sesiones), vuelve al 100% o ponla a pantalla completa.'],
-    '#panelActions': ['⚡ Acciones', 'Generar, reproducir con bombo, editar el piano roll y exportar todo a MIDI o WAV.'],
+    '#panelActions': ['Acciones', 'Generar, reproducir con bombo, editar el piano roll y exportar todo a MIDI o WAV.'],
     '.chip': ['Preset de punto de partida', 'Un combo completo (tonalidad, escala, estilo y progresión) afinado de antemano. Un clic y ya tienes base sobre la que ajustar.'],
     '#presetList': ['Cargar preset', 'Carga uno de tus presets guardados (se guardan en este navegador).'],
-    '#copyLink': ['🔗 Copiar enlace', 'Copia una URL con tu configuración dentro: quien la abra verá exactamente tu melodía y tus ajustes.'],
+    '#copyLink': ['Copiar enlace', 'Copia una URL con tu configuración dentro: quien la abra verá exactamente tu melodía y tus ajustes.'],
     '#presetName': ['Nombre del preset', 'Escribe aquí el nombre con el que guardarás la configuración actual.'],
-    '#savePreset': ['💾 Guardar', 'Guarda la configuración actual como preset con el nombre escrito (queda guardado en este navegador).'],
-    '#deletePreset': ['🗑 Borrar', 'Elimina el preset seleccionado en "Cargar preset".'],
-    '#undo': ['↩ Deshacer', 'Vuelve a la melodía anterior. Guarda los últimos cambios del piano roll y generaciones.'],
-    '.tabbtn[data-mode="melody"]': ['🎵 Modo Melodía', 'Generación libre de melodías con todos los estilos y opciones a la vista.'],
-    '.tabbtn[data-mode="scale"]': ['🎼 Modo Escala', 'Trabaja sobre la escala: corridas nota por nota, arpegios, subidas y bajadas controladas por la semilla.'],
-    '.tabbtn[data-mode="coros"]': ['👥 Modo Coros', 'Genera coros SATB (soprano, contralto, tenor, bajo) siguiendo la armonía, con escucha y export a MIDI y WAV.'],
+    '#savePreset': ['Guardar', 'Guarda la configuración actual como preset con el nombre escrito (queda guardado en este navegador).'],
+    '#deletePreset': ['Borrar', 'Elimina el preset seleccionado en "Cargar preset".'],
+    '#undo': ['Deshacer', 'Vuelve a la melodía anterior. Guarda los últimos cambios del piano roll y generaciones.'],
+    '.tabbtn[data-mode="melody"]': ['Modo Melodía', 'Generación libre de melodías con todos los estilos y opciones a la vista.'],
+    '.tabbtn[data-mode="scale"]': ['Modo Escala', 'Trabaja sobre la escala: corridas nota por nota, arpegios, subidas y bajadas controladas por la semilla.'],
+    '.tabbtn[data-mode="coros"]': ['Modo Coros', 'Genera coros SATB (soprano, contralto, tenor, bajo) siguiendo la armonía, con escucha y export a MIDI y WAV.'],
     '#figure': ['Figura / cifra', 'En modo escala elige qué figura generar (corrida, arpegio, figuras puras...). En los otros modos queda desactivado.'],
     '#root': ['Tonalidad', 'La nota raíz de la escala. A (La) menor es el estándar del trance; cámbiala para adaptarte a tu proyecto.'],
     '#scale': ['Escala', 'El modo musical: menor natural (trance clásico), menor armónica/menor, y las árabes (Hijaz y compañía) para ese toque psytrance oriental.'],
@@ -1251,36 +1251,36 @@
     '#sustain': ['Notas largas (sostenido)', 'Estira las duraciones estilo "lead sostenido" en cualquier ritmo. Ideal para breaks y melodías épicas.'],
     '#midiFile': ['MIDI externo', 'Carga un archivo .mid de tu disco: se dibuja en el piano roll y puedes editarlo, variarlo y exportarlo con acordes de la progresión.'],
     '#midiFit': ['Encajar a la escala', 'Al cargar el MIDI, mueve las notas fuera de escala para que encajen con la tonalidad elegida.'],
-    '#midiVary': ['🎲 Variación del MIDI', 'Crea una variación de tu MIDI: encaja a la armonía del compás y muta algunas notas con la semilla. Cada clic da una variación distinta.'],
-    '#midiOriginal': ['↺ Original', 'Recupera tu MIDI tal cual lo cargaste, sin variaciones ni cambios.'],
+    '#midiVary': ['Variación del MIDI', 'Crea una variación de tu MIDI: encaja a la armonía del compás y muta algunas notas con la semilla. Cada clic da una variación distinta.'],
+    '#midiOriginal': ['Original', 'Recupera tu MIDI tal cual lo cargaste, sin variaciones ni cambios.'],
     '#bars': ['Compases', 'Duración de la melodía: 4, 8, 16 o "Canción" (40 compases con intro, build, drop, break y outro).'],
     '#includeChords': ['Incluir acordes', 'Añade al MIDI las pistas de pad (acordes) y bajo siguiendo la progresión. El lead siempre se exporta.'],
     '#section': ['Parte del track', 'Genera solo una sección concreta (intro, build, drop...) con su densidad e intensidad características.'],
     '#includeDrums': ['Batería en el MIDI', 'Añade una pista de batería (bombo, hats, clap) al MIDI exportado.'],
     '#choirTone': ['Voz de coro', 'El color del coro en la escucha y en el WAV: angelical (aah), infantil (agudo y brillante) o gregoriano (grave).'],
     '#seed': ['Semilla', 'El número del que nace la melodía: la misma semilla con la misma configuración da siempre la misma melodía.'],
-    '#randSeed': ['🎲 Semilla aleatoria', 'Cambia la semilla al azar y genera una melodía nueva al instante.'],
+    '#randSeed': ['Semilla aleatoria', 'Cambia la semilla al azar y genera una melodía nueva al instante.'],
     '#bpmKnobWrap': ['Knob BPM', 'Tempo del track. Arrastra verticalmente sobre el knob; doble clic lo devuelve a 138.'],
     '#densKnobWrap': ['Knob Densidad', 'Cuántas notas lleva la melodía: a la izquierda minimal, a la derecha rellenona. Los tiempos fuertes nunca desaparecen. Doble clic lo devuelve al 70%.'],
     '#progPreset': ['Plantilla de progresión', 'Progresiones de 4 grados ya hechas (i–VI–III–VII, etc.). "Personalizada" te deja elegir grado a grado.'],
     '.progDeg': ['Grado del compás', 'El acorde de ese compás. Melodía y bajo se reencajan al acorde al momento.'],
-    '#gen': ['⚡ Generar melodía', 'Crea una melodía nueva con la configuración actual. Con otra semilla, melodía distinta: pulsa tantas veces como quieras.'],
-    '#resetAll': ['↺ Reset', 'Vuelve a la configuración de fábrica: limpia el MIDI cargado, los ajustes y genera de nuevo desde cero.'],
-    '#surprise': ['🎲 Sorpréndeme', 'Combo afinado al azar: estilo, escala y progresión que funcionan bien juntos. Ideal para descubrir sonidos nuevos.'],
+    '#gen': ['Generar melodía', 'Crea una melodía nueva con la configuración actual. Con otra semilla, melodía distinta: pulsa tantas veces como quieras.'],
+    '#resetAll': ['Reset', 'Vuelve a la configuración de fábrica: limpia el MIDI cargado, los ajustes y genera de nuevo desde cero.'],
+    '#surprise': ['Sorpréndeme', 'Combo afinado al azar: estilo, escala y progresión que funcionan bien juntos. Ideal para descubrir sonidos nuevos.'],
     '#play': ['▶ Reproducir / ■ Parar', 'Escucha la melodía con el sinte integrado, sin necesidad de nada conectado.'],
-    '#drumPlayback': ['🥁 Bombo en la escucha', 'Añade un bombo de referencia para comprobar cómo encaja la melodía con el beat. No se exporta salvo con "Batería en el MIDI".'],
-    '#loop': ['🔁 Loop', 'Repite la escucha en bucle: así oyes al instante los cambios de knobs y opciones mientras ajustas.'],
-    '#exportMenu': ['⬇ Exportar', 'Abre el menú con todas las exportaciones: MIDI completo, solo lead, solo acordes, variaciones, batería y coros WAV.'],
-    '#export': ['⬇ MIDI completo', 'Descarga el .mid con lead + acordes + bajo (y batería si la activaste). Arrástralo directo a Logic Pro.'],
-    '#exportLead': ['⬇ Solo lead', 'Descarga un .mid únicamente con la melodía, sin acordes ni bajo.'],
-    '#exportChords': ['⬇ Solo acordes', 'Descarga un .mid con los pads y el bajo, sin lead.'],
-    '#exportVariations': ['🎁 4 variaciones', 'Descarga 4 MIDIs con variaciones de la melodía actual: misma base, toques distintos.'],
-    '#exportDrums': ['⬇ Solo batería', 'Descarga un .mid con la batería generada para mezclarla aparte en tu DAW.'],
-    '#exportWav': ['⬇ Coros WAV', 'Renderiza el coro SATB a audio WAV para arrastrarlo a Logic como sample.'],
-    '#exportBatch': ['⚡ Lote', 'Descarga de golpe varios MIDIs distintos con la configuración actual: perfecto para tener material donde elegir.'],
+    '#drumPlayback': ['Bombo en la escucha', 'Añade un bombo de referencia para comprobar cómo encaja la melodía con el beat. No se exporta salvo con "Batería en el MIDI".'],
+    '#loop': ['Loop', 'Repite la escucha en bucle: así oyes al instante los cambios de knobs y opciones mientras ajustas.'],
+    '#exportMenu': ['Exportar', 'Abre el menú con todas las exportaciones: MIDI completo, solo lead, solo acordes, variaciones, batería y coros WAV.'],
+    '#export': ['MIDI completo', 'Descarga el .mid con lead + acordes + bajo (y batería si la activaste). Arrástralo directo a Logic Pro.'],
+    '#exportLead': ['Solo lead', 'Descarga un .mid únicamente con la melodía, sin acordes ni bajo.'],
+    '#exportChords': ['Solo acordes', 'Descarga un .mid con los pads y el bajo, sin lead.'],
+    '#exportVariations': ['4 variaciones', 'Descarga 4 MIDIs con variaciones de la melodía actual: misma base, toques distintos.'],
+    '#exportDrums': ['Solo batería', 'Descarga un .mid con la batería generada para mezclarla aparte en tu DAW.'],
+    '#exportWav': ['Coros WAV', 'Renderiza el coro SATB a audio WAV para arrastrarlo a Logic como sample.'],
+    '#exportBatch': ['Lote', 'Descarga de golpe varios MIDIs distintos con la configuración actual: perfecto para tener material donde elegir.'],
     '#batchCount': ['Cuántos en el lote', 'Número de MIDIs que genera el lote (5, 10 o 20).'],
-    '#roll': ['✏ Piano roll', 'Edita la melodía a mano: clic crea una nota, arrastrar la mueve, el borde derecho la alarga, clic derecho la borra y Ctrl+Z deshace.'],
-    '#privateMode': ['🤫 Modo privado', 'Márcalo en TU equipo para que tus pruebas no suban el contador: tus visitas no cuentan, pero seguirás viendo el número. Se recuerda entre sesiones.'],
+    '#roll': ['Piano roll', 'Edita la melodía a mano: clic crea una nota, arrastrar la mueve, el borde derecho la alarga, clic derecho la borra y Ctrl+Z deshace.'],
+    '#privateMode': ['Modo privado', 'Márcalo en TU equipo para que tus pruebas no suban el contador: tus visitas no cuentan, pero seguirás viendo el número. Se recuerda entre sesiones.'],
   };
 
   function initHelp() {
@@ -1400,6 +1400,6 @@
   refreshPresetList();
   generate();
   // indicador de versión: si no pone v8, el navegador tiene una copia vieja en caché
-  $('status').textContent = '✓ v43 cargada';
+  $('status').textContent = '✓ v44 cargada';
   setTimeout(() => { if (!$('status').textContent.startsWith('ℹ')) $('status').textContent = ''; }, 3000);
 })();
