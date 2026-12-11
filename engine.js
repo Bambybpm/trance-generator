@@ -197,7 +197,7 @@
             onsets.push({ step: s + 1, len: 1, vel: 0.55 + rnd() * 0.15 });
             s += 1;
           }
-          s += 2 + (rnd() > 0.7 ? 1 : 0); // corcheas (alguna de 3)
+          s += 2; // fix v29: sílabas siempre en corcheas exactas (antes alguna caía en semicorchea y sonaba descompasada)
         }
         // respiro: solo se acorta con densidad alta
         s += Math.max(1, 3 + Math.floor(rnd() * 4) - shortRest);
