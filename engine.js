@@ -237,13 +237,18 @@
         onsets.push({ step: s, len: 1, vel: s % 8 === 0 ? 1.0 : (s % 4 === 0 ? 0.85 : 0.7) });
       }
     } else if (style === 'gate') {
-      const pairs = variantIdx % 2 === 0
+      // v31: el patrón de gate cubre los 2 compases de la frase (antes solo sonaba
+      // el primero y la melodía se quedaba muda en los compases impares)
+      const base = variantIdx % 2 === 0
         ? [2, 3, 6, 7, 10, 11, 14, 15]
         : [0, 1, 4, 5, 8, 9, 12, 13, 14, 15];
-      for (const s of pairs) {
-        // v30: densidad activa — los pares fuertes aguantan, los débiles dependen de ella
-        if (s % 4 !== 0 && rnd() > density + 0.35) continue;
-        onsets.push({ step: s, len: 2, vel: s % 4 === 0 ? 0.95 : 0.78 });
+      for (let bar = 0; bar < 2; bar++) {
+        for (const s of base) {
+          const step = bar * 16 + s;
+          // v30: densidad activa — los pares fuertes aguantan, los débiles dependen de ella
+          if (s % 4 !== 0 && rnd() > density + 0.35) continue;
+          onsets.push({ step, len: 2, vel: s % 4 === 0 ? 0.95 : 0.78 });
+        }
       }
     } else if (style === 'big-room') {
       const base = [0, 6, 10];
@@ -354,17 +359,12 @@
       const variantIdx = (role === 'B') ? p + 1 : (role === 'Avar' ? p - 1 : p);
       const rhythm = buildRhythm(o.style, o.density, rnd, role, variantIdx, o.rhythm, o.sustain);
 
-      const useArpPattern = o.style === 'uplifting-arp' || o.style === 'gate' || o.style === 'psytrance';
-      let arpTones = null;
-      if (useArpPattern) {
-        arpTones = [0, 1, 2].sort(() => rnd() - 0.5);
-        if (role === 'B') arpTones.reverse();
-      }
-
       // ---- Estilos de rejilla: motor de MOTIVOS (repetición con variación) ----
       // una frase = motivo en el compás 1 + el mismo motivo transportado al
       // acorde del compás 2; Avar muta una nota, B sube el registro, ares resuelve
-      const gridStyle = o.style === 'pluck-melody' || o.style === 'sustained-lead' || o.style === 'progressive' || o.style === 'big-room' || o.style === 'acid' || o.style === 'cantadita';
+      // v31: uplifting-arp, gate y psytrance también usan el motor de motivos
+      // (antes solo rotaban 3 notas de acorde y sonaban a "morse")
+      const gridStyle = o.style === 'pluck-melody' || o.style === 'sustained-lead' || o.style === 'progressive' || o.style === 'big-room' || o.style === 'acid' || o.style === 'cantadita' || o.style === 'uplifting-arp' || o.style === 'gate' || o.style === 'psytrance';
       let motifDegs = null;
       let gridBarOns = 0;
       let gridRoots = null;
@@ -405,6 +405,44 @@
           if (cadence) m[m.length - 1] = chords[0];
           return m;
         };
+        // v31: motivo melódico para los estilos de arpegio (uplifting-arp, gate, psytrance).
+        // Contorno con arco de tensión (sube y remata), notas de paso en los pulsos débiles
+        // y anclaje armónico en el primer pulso de cada tiempo. La frase B invierte el arco.
+        const ARP_STYLES = { 'uplifting-arp': 1, 'gate': 1, 'psytrance': 1 };
+        // anclas = primer pulso de cada grupo de tiempo (gate no pisa el 1 del compás)
+        const anchorSteps = [];
+        for (const on of barOns) {
+          if (!anchorSteps.some((s) => Math.floor(s / 4) === Math.floor(on.step / 4))) anchorSteps.push(on.step);
+        }
+        const isAnchorStep = (step) => anchorSteps.indexOf(step) >= 0;
+        const buildArpMotif = (chords, startDeg, invert) => {
+          const isAnchor = isAnchorStep;
+          const m = [];
+          let cur = (startDeg == null) ? chords[0] : clamp(startDeg, -1, 9);
+          const dir = invert ? -1 : (rnd() < 0.5 ? 1 : -1);
+          for (let i = 0; i < barOns.length; i++) {
+            const stp = barOns[i].step;
+            if (i === 0) {
+              cur = nearestChordDegree(cur, chords);
+            } else if (isAnchor(stp)) {
+              // tiempo ancla: tono del acorde avanzando en la dirección del arco
+              cur = nearestChordDegree(cur + dir * 2, chords);
+              // arco: subiendo, a mitad de compás damos aire con una octava
+              if (dir > 0 && i === Math.floor(barOns.length / 2) && rnd() < 0.55) cur += 7;
+            } else {
+              // pulso débil: nota de paso o vecina que conecta (a veces repite y sostiene el groove)
+              const r = rnd();
+              if (r < 0.5) cur += dir;
+              else if (r < 0.7) cur -= dir;
+              cur = clamp(cur, -2, 12);
+            }
+            m.push(cur);
+          }
+          return m;
+        };
+        const buildMotif = (chords, startDeg) => (
+          ARP_STYLES[o.style] ? buildArpMotif(chords, startDeg, role === 'B') : buildBarMotif(chords, startDeg, false)
+        );
         const stretch = (arr, n) => Array.from({ length: n }, (_, i) => arr[Math.min(i, arr.length - 1)]);
 
         if ((role === 'Avar' || role === 'ares') && phraseCache) {
@@ -428,7 +466,9 @@
             // variación: cambia UNA nota débil (el motivo sigue reconociéndose)
             const weak = [];
             for (let i = 0; i < motifDegs.length; i++) {
-              if (gridBarSteps[i % gridBarOns] % 4 !== 0) weak.push(i);
+              const stp = gridBarSteps[i % gridBarOns];
+              // v31: tampoco muta las anclas (primer pulso de cada tiempo) para no perder el anclaje
+              if (stp % 4 !== 0 && !isAnchorStep(stp)) weak.push(i);
             }
             if (weak.length && rnd() < 0.8) {
               const i = weak[Math.floor(rnd() * weak.length)];
@@ -447,7 +487,7 @@
           }
         } else {
           const startDeg = (role === 'B') ? Math.min(walk + 3 + Math.floor(rnd() * 2), 8) : null;
-          const mA = buildBarMotif(chA, startDeg, false);
+          const mA = buildMotif(chA, startDeg);
           // compás 2 = EL MISMO motivo transportado al acorde siguiente (secuencia),
           // con voice leading: se elige la octava que continúa mejor desde el compás 1
           const t = chB[0] - chA[0];
@@ -507,18 +547,12 @@
           deg = (i < 3) ? chDegs[i] : chDegs[0] + 7;
           if (strong) deg = nearestChordDegree(deg, chDegs);
           walk = deg;
-        } else if (useArpPattern) {
-          const idx = arpTones[(on.step + p) % arpTones.length];
-          if (o.style === 'psytrance') {
-            // galope con stab de octava al final de cada medio compás
-            deg = chDegs[idx] + ((on.step % 8) >= 6 ? 7 : 0);
-          } else {
-            deg = chDegs[idx] + (Math.floor(on.step / 8) === 1 ? 7 : 0);
-          }
         } else {
-          // estilos de rejilla: el motivo ya está construido para toda la frase
+          // estilos de rejilla y arpegio: el motivo ya está construido para toda la frase
           deg = motifDegs[Math.min(onsetsDeg.length, motifDegs.length - 1)];
           walk = deg;
+          // v31: psytrance conserva su stab de octava al final de cada medio compás
+          if (o.style === 'psytrance' && (on.step % 8) >= 6) deg += 7;
           // resolución final: última nota de la frase de cierre → acorde
           if (role === 'ares' && on === rhythm[rhythm.length - 1]) {
             deg = chDegs[0];
