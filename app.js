@@ -28,18 +28,18 @@
   };
 
   const BUILT_INS = [
-    { name: '⭐ Uplifting clásico 138', o: { scale: 'minor', style: 'uplifting-arp', bpm: 138, bars: 8, density: 0.7, progressionId: 'clasica' } },
-    { name: '⭐ Psytrance Hijaz 145', o: { scale: 'hijaz', style: 'psytrance', bpm: 145, bars: 8, density: 0.95, octave: 1, progressionId: 'ascendente' } },
-    { name: '⭐ Escala corrida (nota por nota)', o: { style: 'scale-run', bars: 8, density: 0.8, bpm: 140 } },
-    { name: '⭐ Arpegio de escala sube-baja', o: { style: 'scale-arp', bars: 8, bpm: 138, progressionId: 'epica' } },
-    { name: '⭐ Progressive hipnótico', o: { scale: 'dorian', style: 'progressive', bpm: 132, bars: 16, density: 0.55 } },
-    { name: '⭐ Lead sostenido emotivo', o: { scale: 'harmonicMinor', style: 'sustained-lead', bpm: 140, bars: 8, density: 0.5 } },
-    { name: '⭐ Canción uplifting completa', o: { bars: 40, style: 'pluck-melody', bpm: 138, progressionId: 'emocional' } },
-    { name: '⭐ Gate psicodélico Hijazkar', o: { scale: 'hijazkar', style: 'gate', bpm: 145, bars: 8, density: 0.7 } },
-    { name: '⭐ Impro sobre escala (Hijaz)', o: { mode: 'scale', figure: 'impro', scale: 'hijaz', bpm: 145, bars: 8 } },
-    { name: '⭐ Ácido oscuro (Frigio 145)', o: { style: 'acid', scale: 'phrygian', octave: -1, bpm: 145, bars: 8, density: 0.85, progressionId: 'tensa' } },
-    { name: '⭐ Raga nocturno (Bhairavi)', o: { scale: 'bhairavi', style: 'pluck-melody', bpm: 140, bars: 8, density: 0.6, progressionId: 'tensa' } },
-    { name: '⭐ Cantadita mákina (140)', o: { style: 'cantadita', scale: 'minor', bpm: 140, bars: 8, density: 0.7, progressionId: 'epica' } },
+    { name: '⭐ Uplifting clásico 138', g: 'clasicos', o: { scale: 'minor', style: 'uplifting-arp', bpm: 138, bars: 8, density: 0.7, progressionId: 'clasica' } },
+    { name: '⭐ Psytrance Hijaz 145', g: 'clasicos', o: { scale: 'hijaz', style: 'psytrance', bpm: 145, bars: 8, density: 0.95, octave: 1, progressionId: 'ascendente' } },
+    { name: '⭐ Escala corrida (nota por nota)', g: 'explorar', o: { style: 'scale-run', bars: 8, density: 0.8, bpm: 140 } },
+    { name: '⭐ Arpegio de escala sube-baja', g: 'explorar', o: { style: 'scale-arp', bars: 8, bpm: 138, progressionId: 'epica' } },
+    { name: '⭐ Progressive hipnótico', g: 'clasicos', o: { scale: 'dorian', style: 'progressive', bpm: 132, bars: 16, density: 0.55 } },
+    { name: '⭐ Lead sostenido emotivo', g: 'clasicos', o: { scale: 'harmonicMinor', style: 'sustained-lead', bpm: 140, bars: 8, density: 0.5 } },
+    { name: '⭐ Canción uplifting completa', g: 'clasicos', o: { bars: 40, style: 'pluck-melody', bpm: 138, progressionId: 'emocional' } },
+    { name: '⭐ Gate psicodélico Hijazkar', g: 'explorar', o: { scale: 'hijazkar', style: 'gate', bpm: 145, bars: 8, density: 0.7 } },
+    { name: '⭐ Impro sobre escala (Hijaz)', g: 'explorar', o: { mode: 'scale', figure: 'impro', scale: 'hijaz', bpm: 145, bars: 8 } },
+    { name: '⭐ Ácido oscuro (Frigio 145)', g: 'explorar', o: { style: 'acid', scale: 'phrygian', octave: -1, bpm: 145, bars: 8, density: 0.85, progressionId: 'tensa' } },
+    { name: '⭐ Raga nocturno (Bhairavi)', g: 'explorar', o: { scale: 'bhairavi', style: 'pluck-melody', bpm: 140, bars: 8, density: 0.6, progressionId: 'tensa' } },
+    { name: '⭐ Cantadita mákina (140)', g: 'clasicos', o: { style: 'cantadita', scale: 'minor', bpm: 140, bars: 8, density: 0.7, progressionId: 'epica' } },
   ];
 
   // ---------- Inicialización de controles ----------
@@ -493,6 +493,18 @@
     return best === null ? clampInt(midi, view.minP, view.maxP) : best;
   }
 
+  // v42: redondeado tipo celda (sin depender de ctx.roundRect)
+  function rrect(x, y, w, h, r) {
+    r = Math.min(r, w / 2, h / 2);
+    ctx2d.beginPath();
+    ctx2d.moveTo(x + r, y);
+    ctx2d.arcTo(x + w, y, x + w, y + h, r);
+    ctx2d.arcTo(x + w, y + h, x, y + h, r);
+    ctx2d.arcTo(x, y + h, x, y, r);
+    ctx2d.arcTo(x, y, x + w, y, r);
+    ctx2d.closePath();
+  }
+
   function drawRoll(playPos) {
     const W = roll.width, H = roll.height;
     ctx2d.clearRect(0, 0, W, H);
@@ -503,39 +515,87 @@
     const py = (p) => H - ((p - view.minP) / (view.maxP - view.minP)) * H;
     const nh = Math.max(5, H / (view.maxP - view.minP) - 1);
 
-    ctx2d.strokeStyle = '#1c2440';
-    for (let b = 0; b <= song.meta.bars; b++) {
-      ctx2d.beginPath(); ctx2d.moveTo(px(b * 16), 0); ctx2d.lineTo(px(b * 16), H); ctx2d.stroke();
+    // filas de nota estilo piano roll (franjas alternas + separadores finos)
+    const rowH = H / (view.maxP - view.minP);
+    for (let p = view.minP; p < view.maxP; p++) {
+      const y = py(p + 1);
+      if ((p % 2) === 0) {
+        ctx2d.fillStyle = 'rgba(255, 255, 255, 0.022)';
+        ctx2d.fillRect(0, y, W, rowH);
+      }
+      ctx2d.strokeStyle = 'rgba(38, 51, 77, 0.35)';
+      ctx2d.beginPath(); ctx2d.moveTo(0, y + 0.5); ctx2d.lineTo(W, y + 0.5); ctx2d.stroke();
+      // etiqueta de C en cada octava
+      if (p % 12 === 0) {
+        ctx2d.fillStyle = 'rgba(148, 163, 184, 0.45)';
+        ctx2d.font = '8px Consolas, monospace';
+        ctx2d.fillText('C' + (p / 12 - 1), 2, py(p) - 2);
+      }
     }
+
+    // rejilla de pasos: semicorcheas tenues, pulsos medios, compases fuertes
     for (let s = 0; s <= total; s += 4) {
-      ctx2d.globalAlpha = s % 16 === 0 ? 0.8 : 0.3;
-      ctx2d.beginPath(); ctx2d.moveTo(px(s), 0); ctx2d.lineTo(px(s), H); ctx2d.stroke();
-      ctx2d.globalAlpha = 1;
+      ctx2d.strokeStyle = s % 16 === 0 ? 'rgba(0, 212, 255, 0.22)' : 'rgba(38, 51, 77, 0.5)';
+      ctx2d.beginPath(); ctx2d.moveTo(px(s) + 0.5, 0); ctx2d.lineTo(px(s) + 0.5, H); ctx2d.stroke();
     }
+    for (let s = 2; s < total; s += 4) {
+      ctx2d.strokeStyle = 'rgba(38, 51, 77, 0.25)';
+      ctx2d.beginPath(); ctx2d.moveTo(px(s) + 0.5, 0); ctx2d.lineTo(px(s) + 0.5, H); ctx2d.stroke();
+    }
+
+    // números de compás (cabecera dentro del lienzo)
+    ctx2d.font = 'bold 9px Consolas, monospace';
+    for (let b = 0; b < song.meta.bars; b++) {
+      ctx2d.fillStyle = 'rgba(0, 212, 255, 0.55)';
+      ctx2d.fillText('C' + (b + 1), px(b * 16) + 3, 9);
+    }
+
+    // carril de acordes: bloques hundidos con borde cian tenue
     for (const n of song.chords) {
-      ctx2d.fillStyle = 'rgba(0, 212, 255, 0.3)';
-      ctx2d.fillRect(px(n.start), py(n.midi) - 4, px(n.dur) - 1, 8);
+      const x = px(n.start), w = Math.max(3, px(n.dur) - 1);
+      ctx2d.fillStyle = 'rgba(0, 212, 255, 0.18)';
+      rrect(x, py(n.midi) - 4, w, 8, 2);
+      ctx2d.fill();
+      ctx2d.strokeStyle = 'rgba(0, 212, 255, 0.35)';
+      ctx2d.stroke();
     }
+
+    // notas del lead: celdas con degradado y brillo
     for (const n of song.notes) {
-      const g = ctx2d.createLinearGradient(px(n.start), 0, px(n.start + n.dur), 0);
+      const x = px(n.start), w = Math.max(2, px(n.dur) - 1), y = py(n.midi) - nh / 2;
+      const g = ctx2d.createLinearGradient(x, 0, x + w, 0);
       g.addColorStop(0, '#8a6bff'); g.addColorStop(1, '#00d4ff');
+      ctx2d.shadowColor = 'rgba(0, 212, 255, 0.45)';
+      ctx2d.shadowBlur = 5;
       ctx2d.fillStyle = g;
-      ctx2d.fillRect(px(n.start), py(n.midi) - nh / 2, Math.max(2, px(n.dur) - 1), nh);
-      // notas sonando ahora: borde blanco
+      rrect(x, y, w, nh, 2.5);
+      ctx2d.fill();
+      ctx2d.shadowBlur = 0;
+      ctx2d.strokeStyle = 'rgba(255, 255, 255, 0.28)';
+      ctx2d.stroke();
+      // nota sonando ahora: borde blanco luminoso
       if (playPos != null && playPos >= n.start && playPos < n.start + n.dur) {
+        ctx2d.shadowColor = 'rgba(255, 255, 255, 0.8)';
+        ctx2d.shadowBlur = 6;
         ctx2d.strokeStyle = '#ffffff';
         ctx2d.lineWidth = 1.5;
-        ctx2d.strokeRect(px(n.start) - 1, py(n.midi) - nh / 2 - 1, Math.max(3, px(n.dur) - 1) + 2, nh + 2);
+        rrect(x - 1, y - 1, w + 2, nh + 2, 3);
+        ctx2d.stroke();
+        ctx2d.shadowBlur = 0;
         ctx2d.lineWidth = 1;
       }
     }
-    // cabeza de reproducción
+
+    // cabeza de reproducción: línea roja con halo (estilo hardware)
     if (playPos != null && playPos >= 0 && playPos <= song.meta.totalSteps) {
       const x = (playPos / song.meta.totalSteps) * W;
-      ctx2d.fillStyle = 'rgba(255, 255, 255, 0.9)';
-      ctx2d.fillRect(x - 1, 0, 2, H);
-      ctx2d.fillStyle = 'rgba(255, 255, 255, 0.12)';
+      ctx2d.fillStyle = 'rgba(255, 59, 59, 0.10)';
       ctx2d.fillRect(x - 12, 0, 12, H);
+      ctx2d.shadowColor = '#ff3b3b';
+      ctx2d.shadowBlur = 8;
+      ctx2d.fillStyle = '#ff3b3b';
+      ctx2d.fillRect(x - 1, 0, 2, H);
+      ctx2d.shadowBlur = 0;
     }
   }
 
@@ -1103,7 +1163,26 @@
     $('status').textContent = '↺ MIDI original restaurado';
   });
 
-  // ---------- Chips de preset (v11) ----------
+  // ---------- Chips de preset (v11) · agrupados por categoría (v42) ----------
+  const PRESET_GROUPS = {
+    clasicos: '⭐ Clásicos que funcionan',
+    explorar: '🎛 Explorar / experimentar',
+  };
+  const presetGroupGrids = {};
+  Object.entries(PRESET_GROUPS).forEach(([k, label]) => {
+    const wrap = document.createElement('div');
+    wrap.className = 'chipgroup';
+    wrap.dataset.group = k;
+    const cap = document.createElement('span');
+    cap.className = 'chipgroup-label';
+    cap.textContent = label;
+    const grid = document.createElement('div');
+    grid.className = 'chipgrid';
+    wrap.appendChild(cap);
+    wrap.appendChild(grid);
+    $('presetChips').appendChild(wrap);
+    presetGroupGrids[k] = grid;
+  });
   BUILT_INS.forEach((p) => {
     const b = document.createElement('button');
     b.className = 'chip';
@@ -1115,7 +1194,7 @@
       generate();
       $('status').textContent = '⭐ Preset cargado: ' + p.name;
     });
-    $('presetChips').appendChild(b);
+    presetGroupGrids[p.g || 'clasicos'].appendChild(b);
   });
 
   // ---------- Pestañas de modo (v11) ----------
@@ -1285,6 +1364,6 @@
   refreshPresetList();
   generate();
   // indicador de versión: si no pone v8, el navegador tiene una copia vieja en caché
-  $('status').textContent = '✓ v41 cargada';
+  $('status').textContent = '✓ v42 cargada';
   setTimeout(() => { if (!$('status').textContent.startsWith('ℹ')) $('status').textContent = ''; }, 3000);
 })();
