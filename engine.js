@@ -159,16 +159,18 @@
     ],
   };
 
+  // patrones del selector de ritmo (los 3 estilos de rejilla lo aplican con su propia lógica;
+  // el resto de estilos lo reciben como override global al final de buildRhythm;
+  // desde v28 también sirven para recolocar un MIDI importado)
+  const RHYTHM_SETS = {
+    eighths: [[0, 2, 4, 6, 8, 10, 12, 14], [0, 2, 4, 6, 8, 10, 12, 14]],
+    sixteenths: [Array.from({ length: 16 }, (_, i) => i), Array.from({ length: 16 }, (_, i) => i)],
+    syncopa: [[0, 3, 6, 8, 11, 14], [0, 3, 6, 8, 11, 14]],
+    offbeat: [[2, 6, 10, 14], [2, 6, 10, 14]],
+  };
+
   function buildRhythm(style, density, rnd, role, variantIdx, rhythmOpt, sustain) {
     const onsets = [];
-    // patrones del selector de ritmo (los 3 estilos de rejilla lo aplican con su propia lógica;
-    // el resto de estilos lo reciben como override global al final de la función)
-    const RHYTHM_SETS = {
-      eighths: [[0, 2, 4, 6, 8, 10, 12, 14], [0, 2, 4, 6, 8, 10, 12, 14]],
-      sixteenths: [Array.from({ length: 16 }, (_, i) => i), Array.from({ length: 16 }, (_, i) => i)],
-      syncopa: [[0, 3, 6, 8, 11, 14], [0, 3, 6, 8, 11, 14]],
-      offbeat: [[2, 6, 10, 14], [2, 6, 10, 14]],
-    };
     // estilos que ya gestionan el selector de ritmo dentro de su rama
     const SELF_HANDLED = { 'pluck-melody': 1, 'sustained-lead': 1, 'progressive': 1 };
 
@@ -1034,6 +1036,55 @@
     return new Uint8Array([...header, ...tracks.flat()]);
   }
 
+  // ---- MIDI externo (v28): los controles actúan sobre el MIDI cargado ----
+
+  // recoloca las notas del MIDI importado sobre el patrón del selector de ritmo
+  // (conserva el orden de alturas; si sobran huecos, tu melodía entra en bucle)
+  function regridMidi(notes, key) {
+    const pat = RHYTHM_SETS[key];
+    if (!pat || !notes.length) return notes;
+    const total = Math.max(...notes.map((n) => n.start + n.dur));
+    const bars = Math.max(2, Math.ceil(total / STEPS_PER_BAR));
+    const slots = [];
+    for (let bar = 0; bar < bars; bar++) for (const s of pat[bar % 2]) slots.push(bar * STEPS_PER_BAR + s);
+    const src = notes.slice().sort((a, b) => a.start - b.start);
+    return slots.map((st, i) => {
+      const n = src[i % src.length];
+      const next = i + 1 < slots.length ? slots[i + 1] : st + 4;
+      const cap = st % STEPS_PER_BAR === 0 ? 8 : 4;
+      return { start: st, dur: Math.max(1, Math.min(next - st, cap)), midi: n.midi, vel: n.vel };
+    });
+  }
+
+  // densidad sobre el MIDI importado: rellena con semicorcheas de paso (75%+) o adelgaza (50%-)
+  function adjustMidiDensity(notes, density, rootPc, scale) {
+    const steps = (SCALES[scale] || SCALES.minor).steps;
+    const sorted = notes.slice().sort((a, b) => a.start - b.start);
+    if (density >= 0.75) {
+      const out = [];
+      for (let i = 0; i < sorted.length; i++) {
+        const n = sorted[i];
+        const next = sorted[i + 1];
+        out.push(n);
+        const gap = next ? next.start - n.start : STEPS_PER_BAR;
+        if (n.dur >= 2 && n.start % 4 === 0 && gap >= 2) {
+          const dir = next ? Math.sign(next.midi - n.midi) || 1 : 1;
+          out.push({ start: n.start + 1, dur: 1, midi: snapMidiToScale(n.midi + dir, rootPc, steps), vel: Math.max(40, n.vel - 25) });
+        }
+      }
+      return out;
+    }
+    if (density <= 0.5) {
+      return sorted.filter((n) => n.start % 4 === 0 || n.vel >= 90);
+    }
+    return sorted;
+  }
+
+  // alarga las notas estilo "sostenido" sobre el MIDI importado
+  function lengthenMidi(notes) {
+    return notes.map((n) => Object.assign({}, n, { dur: Math.max(n.dur, n.start % STEPS_PER_BAR === 0 ? 8 : 4) }));
+  }
+
   // ---- MIDI externo (v27): leer un .mid y trabajar a partir de él ----
   function parseMidi(u8) {
     const d = (u8 instanceof Uint8Array) ? u8 : new Uint8Array(u8);
@@ -1148,7 +1199,7 @@
     });
   }
 
-  const api = { generate, generateArrangement, generateSection, generateChoir, generateScale, buildDrums, buildMidiFile, parseMidi, chordsFor, varyMidi, SECTION_DEFS, SCALES, STYLES, RHYTHMS, FIGURES, PURE_FIGURES, PROGRESSIONS, NOTE_NAMES, PPQ, STEPS_PER_BAR };
+  const api = { generate, generateArrangement, generateSection, generateChoir, generateScale, buildDrums, buildMidiFile, parseMidi, chordsFor, varyMidi, regridMidi, adjustMidiDensity, lengthenMidi, SECTION_DEFS, SCALES, STYLES, RHYTHMS, FIGURES, PURE_FIGURES, PROGRESSIONS, NOTE_NAMES, PPQ, STEPS_PER_BAR };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.TranceEngine = api;
 })(typeof self !== 'undefined' ? self : this);

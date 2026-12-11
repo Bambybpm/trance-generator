@@ -406,7 +406,7 @@
   // ↺ Reset: configuración de fábrica (no borra presets guardados)
   $('resetAll').addEventListener('click', () => {
     applyOpts(Object.assign({}, DEFAULTS));
-    imported = null; importedBase = null; $('midiOriginal').disabled = true;
+    imported = null; importedBase = null; lastImpOct = 0; $('midiOriginal').disabled = true;
     generate();
     $('status').textContent = '↺ Configuración de fábrica restaurada';
     setTimeout(() => { if ($('status').textContent.startsWith('↺')) $('status').textContent = ''; }, 3000);
@@ -418,6 +418,7 @@
   ['root', 'scale', 'style', 'rhythm', 'mode', 'figure', 'bars', 'octave', 'bpm', 'density', 'includeChords', 'section', 'includeDrums', 'leadSlide', 'sustain'].forEach((id) => {
     $(id).addEventListener('change', () => {
       if (id === 'mode') $('figure').disabled = $('mode').value !== 'scale';
+      if (id !== 'mode' && id !== 'section') applyImpControl(id); // v28: los controles actúan sobre el MIDI cargado
       generate();
     });
   });
@@ -1009,6 +1010,35 @@
   });
 
   // ---------- MIDI externo (v27) ----------
+  // v28: qué ritmo de la app representa a cada estilo al recolocar un MIDI importado
+  const STYLE_GRID = {
+    'uplifting-arp': 'sixteenths', 'psytrance': 'sixteenths', 'acid': 'sixteenths',
+    'scale-run': 'sixteenths', 'scale-arp': 'sixteenths',
+    'gate': 'syncopa', 'big-room': 'syncopa',
+    'pluck-melody': 'eighths', 'progressive': 'eighths', 'cantadita': 'eighths',
+    'sustained-lead': 'offbeat',
+  };
+  let lastImpOct = 0;
+  function applyImpControl(id) {
+    if (!imported) return;
+    if (id === 'octave') {
+      const delta = (+$('octave').value - lastImpOct) * 12;
+      if (delta) imported.forEach((n) => { n.midi = Math.min(108, Math.max(21, n.midi + delta)); });
+      lastImpOct = +$('octave').value;
+    } else if (id === 'rhythm') {
+      const r = $('rhythm').value;
+      if (r !== 'auto') imported = E.regridMidi(imported, r);
+    } else if (id === 'density') {
+      imported = E.adjustMidiDensity(imported, +$('density').value / 100, +$('root').value, $('scale').value);
+    } else if (id === 'sustain') {
+      if ($('sustain').checked) imported = E.lengthenMidi(imported);
+    } else if (id === 'scale' || id === 'root') {
+      imported = E.varyMidi(imported, { seed: 1, rootPc: +$('root').value, scale: $('scale').value, fitScale: true, mutate: 0 });
+    } else if (id === 'style') {
+      const g = STYLE_GRID[$('style').value];
+      if (g) imported = E.regridMidi(imported, g);
+    }
+  }
   let imported = null, importedBase = null, importedName = '';
   $('midiFile').addEventListener('change', (e) => {
     const f = e.target.files[0];
@@ -1020,6 +1050,7 @@
         const tr = parsed.tracks.find((t) => /lead/i.test(t.name)) || parsed.tracks.slice().sort((a, b) => b.notes.length - a.notes.length)[0];
         if (!tr) { $('status').textContent = '⚠️ Ese MIDI no tiene notas'; return; }
         importedBase = tr.notes;
+        lastImpOct = +$('octave').value;
         importedName = f.name.replace(/\.(midi?|MIDI?)$/, '');
         if ($('midiFit').checked) {
           imported = E.varyMidi(importedBase, { seed: 1, rootPc: +$('root').value, scale: $('scale').value, fitScale: true, mutate: 0 });
@@ -1046,6 +1077,7 @@
   $('midiOriginal').addEventListener('click', () => {
     if (!importedBase) return;
     imported = importedBase.map((n) => Object.assign({}, n));
+    lastImpOct = +$('octave').value;
     generate();
     $('status').textContent = '↺ MIDI original restaurado';
   });
@@ -1094,6 +1126,6 @@
   refreshPresetList();
   generate();
   // indicador de versión: si no pone v8, el navegador tiene una copia vieja en caché
-  $('status').textContent = '✓ v27 cargada';
+  $('status').textContent = '✓ v28 cargada';
   setTimeout(() => { if (!$('status').textContent.startsWith('ℹ')) $('status').textContent = ''; }, 3000);
 })();
