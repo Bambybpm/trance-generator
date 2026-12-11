@@ -93,6 +93,15 @@ Ideal para ensayar la escala, practicar o crear intro/rolls a partir de ella.
 | Exportar lote | Genera y descarga 5, 10 o 20 melodías distintas de una vez con tu configuración actual |
 | Controles | Tonalidad, escala, estilo, compases (4/8/16), octava, BPM 120–150, densidad, semilla — la densidad afecta a todos los estilos (v30) |
 
+### Contador de visitas + modo privado (v32)
+En el pie de página aparece un **contador de visitas** para saber cuánta gente ha probado la web. Reglas:
+- Solo cuenta en la web pública (`bambybpm.github.io`) — en archivos locales o pruebas no cuenta nada.
+- Cuenta **1 visita por sesión** de navegador: recargar la página no infla el número.
+- **Modo privado 🤫**: marca la casilla "modo privado" y **tus visitas dejan de contar** (se guarda entre sesiones; déjala marcada en tu iMac). Verás el contador oculto y el aviso "Modo privado: tus visitas no cuentan".
+
+### Pantalla de ayuda contextual (v32)
+En la parte inferior hay una **pantalla tipo LCD** con la etiqueta "❔ AYUDA": pasa el cursor (o navega con Tab) sobre cualquier botón, knob o sección y la pantalla muestra **para qué sirve y cómo se usa**. Al salir, vuelve al mensaje de bienvenida. Es un manual integrado — incluso para quien ya conoce la app.
+
 ### Melodías con más emoción (v31)
 Los estilos de arpegio (*Uplifting arpegio*, *Trance gate*, *Psytrance*) ya no rotan 3 notas de acorde (efecto "morse"): ahora usan el **motor de motivos** — contorno con arco de tensión que sube y remata, notas de paso en los pulsos débiles, anclaje armónico en el primer pulso de cada tiempo, y la frase B invierte el arco. Además, *Trance gate* ya no se queda mudo en los compases impares (bug), y *Psytrance* conserva su galope con stab de octava.
 

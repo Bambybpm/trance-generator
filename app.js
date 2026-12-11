@@ -1132,12 +1132,132 @@
     if (o) { applyOpts(o); generate(); }
   });
 
+  // ---------- v32: pantalla de ayuda contextual ----------
+  // Pasando el cursor por cualquier control, la pantalla inferior explica para qué sirve
+  const HELP = {
+    '#panelPresets': ['⭐ Punto de partida', 'Combos ya afinados (chips) y tus presets guardados. Empieza por aquí si no sabes por dónde: un clic y tienes una base que funciona.'],
+    '#panelStudio': ['🎛 Estudio', 'El corazón de la app: tonalidad, escala, estilo, ritmo, MIDI externo, forma y azar.'],
+    '#panelForm': ['🧩 Forma & progresión', 'La progresión de acordes: 4 grados que se repiten. Cambia uno y la melodía se rehace encajando con el nuevo acorde al momento.'],
+    '#panelActions': ['⚡ Acciones', 'Generar, reproducir con bombo, editar el piano roll y exportar todo a MIDI o WAV.'],
+    '.chip': ['⭐ Preset de punto de partida', 'Un combo completo (tonalidad, escala, estilo y progresión) afinado de antemano. Un clic y ya tienes base sobre la que ajustar.'],
+    '#presetList': ['Cargar preset', 'Carga uno de tus presets guardados (se guardan en este navegador).'],
+    '#copyLink': ['🔗 Copiar enlace', 'Copia una URL con tu configuración dentro: quien la abra verá exactamente tu melodía y tus ajustes.'],
+    '#presetName': ['Nombre del preset', 'Escribe aquí el nombre con el que guardarás la configuración actual.'],
+    '#savePreset': ['💾 Guardar', 'Guarda la configuración actual como preset con el nombre escrito (queda guardado en este navegador).'],
+    '#deletePreset': ['🗑 Borrar', 'Elimina el preset seleccionado en "Cargar preset".'],
+    '#undo': ['↩ Deshacer', 'Vuelve a la melodía anterior. Guarda los últimos cambios del piano roll y generaciones.'],
+    '.tabbtn[data-mode="melody"]': ['🎵 Modo Melodía', 'Generación libre de melodías con todos los estilos y opciones a la vista.'],
+    '.tabbtn[data-mode="scale"]': ['🎼 Modo Escala', 'Trabaja sobre la escala: corridas nota por nota, arpegios, subidas y bajadas controladas por la semilla.'],
+    '.tabbtn[data-mode="coros"]': ['👥 Modo Coros', 'Genera coros SATB (soprano, contralto, tenor, bajo) siguiendo la armonía, con escucha y export a MIDI y WAV.'],
+    '#figure': ['Figura / cifra', 'En modo escala elige qué figura generar (corrida, arpegio, figuras puras...). En los otros modos queda desactivado.'],
+    '#root': ['Tonalidad', 'La nota raíz de la escala. A (La) menor es el estándar del trance; cámbiala para adaptarte a tu proyecto.'],
+    '#scale': ['Escala', 'El modo musical: menor natural (trance clásico), menor armónica/menor, y las árabes (Hijaz y compañía) para ese toque psytrance oriental.'],
+    '#octave': ['Octava', 'Sube o baja el registro de la melodía. 0 es el estándar del lead; +1 para arpegios brillantes.'],
+    '#style': ['Estilo', 'Cómo se genera la melodía: pluck melódico, uplifting, gate, psytrance, ácido 303, cantadita mákina... cada uno tiene su rejilla y carácter.'],
+    '#rhythm': ['Ritmo', 'Patrón rítmico concreto (corcheas, semicorcheas, offbeat...). En Auto cada estilo usa su ritmo natural.'],
+    '#leadSlide': ['Slide del lead', 'Portamento entre notas (las notas "se deslizan"). El ácido 303 lo lleva de serie; en los demás estilos es opcional.'],
+    '#sustain': ['Notas largas (sostenido)', 'Estira las duraciones estilo "lead sostenido" en cualquier ritmo. Ideal para breaks y melodías épicas.'],
+    '#midiFile': ['MIDI externo', 'Carga un archivo .mid de tu disco: se dibuja en el piano roll y puedes editarlo, variarlo y exportarlo con acordes de la progresión.'],
+    '#midiFit': ['Encajar a la escala', 'Al cargar el MIDI, mueve las notas fuera de escala para que encajen con la tonalidad elegida.'],
+    '#midiVary': ['🎲 Variación del MIDI', 'Crea una variación de tu MIDI: encaja a la armonía del compás y muta algunas notas con la semilla. Cada clic da una variación distinta.'],
+    '#midiOriginal': ['↺ Original', 'Recupera tu MIDI tal cual lo cargaste, sin variaciones ni cambios.'],
+    '#bars': ['Compases', 'Duración de la melodía: 4, 8, 16 o "Canción" (40 compases con intro, build, drop, break y outro).'],
+    '#includeChords': ['Incluir acordes', 'Añade al MIDI las pistas de pad (acordes) y bajo siguiendo la progresión. El lead siempre se exporta.'],
+    '#section': ['Parte del track', 'Genera solo una sección concreta (intro, build, drop...) con su densidad e intensidad características.'],
+    '#includeDrums': ['Batería en el MIDI', 'Añade una pista de batería (bombo, hats, clap) al MIDI exportado.'],
+    '#choirTone': ['Voz de coro', 'El color del coro en la escucha y en el WAV: angelical (aah), infantil (agudo y brillante) o gregoriano (grave).'],
+    '#seed': ['Semilla', 'El número del que nace la melodía: la misma semilla con la misma configuración da siempre la misma melodía.'],
+    '#randSeed': ['🎲 Semilla aleatoria', 'Cambia la semilla al azar y genera una melodía nueva al instante.'],
+    '#bpmKnobWrap': ['Knob BPM', 'Tempo del track. Arrastra verticalmente sobre el knob; doble clic lo devuelve a 138.'],
+    '#densKnobWrap': ['Knob Densidad', 'Cuántas notas lleva la melodía: a la izquierda minimal, a la derecha rellenona. Los tiempos fuertes nunca desaparecen. Doble clic lo devuelve al 70%.'],
+    '#progPreset': ['Plantilla de progresión', 'Progresiones de 4 grados ya hechas (i–VI–III–VII, etc.). "Personalizada" te deja elegir grado a grado.'],
+    '.progDeg': ['Grado del compás', 'El acorde de ese compás. Melodía y bajo se reencajan al acorde al momento.'],
+    '#gen': ['⚡ Generar melodía', 'Crea una melodía nueva con la configuración actual. Con otra semilla, melodía distinta: pulsa tantas veces como quieras.'],
+    '#resetAll': ['↺ Reset', 'Vuelve a la configuración de fábrica: limpia el MIDI cargado, los ajustes y genera de nuevo desde cero.'],
+    '#surprise': ['🎲 Sorpréndeme', 'Combo afinado al azar: estilo, escala y progresión que funcionan bien juntos. Ideal para descubrir sonidos nuevos.'],
+    '#play': ['▶ Reproducir / ■ Parar', 'Escucha la melodía con el sinte integrado, sin necesidad de nada conectado.'],
+    '#drumPlayback': ['🥁 Bombo en la escucha', 'Añade un bombo de referencia para comprobar cómo encaja la melodía con el beat. No se exporta salvo con "Batería en el MIDI".'],
+    '#loop': ['🔁 Loop', 'Repite la escucha en bucle: así oyes al instante los cambios de knobs y opciones mientras ajustas.'],
+    '#exportMenu': ['⬇ Exportar', 'Abre el menú con todas las exportaciones: MIDI completo, solo lead, solo acordes, variaciones, batería y coros WAV.'],
+    '#export': ['⬇ MIDI completo', 'Descarga el .mid con lead + acordes + bajo (y batería si la activaste). Arrástralo directo a Logic Pro.'],
+    '#exportLead': ['⬇ Solo lead', 'Descarga un .mid únicamente con la melodía, sin acordes ni bajo.'],
+    '#exportChords': ['⬇ Solo acordes', 'Descarga un .mid con los pads y el bajo, sin lead.'],
+    '#exportVariations': ['🎁 4 variaciones', 'Descarga 4 MIDIs con variaciones de la melodía actual: misma base, toques distintos.'],
+    '#exportDrums': ['⬇ Solo batería', 'Descarga un .mid con la batería generada para mezclarla aparte en tu DAW.'],
+    '#exportWav': ['⬇ Coros WAV', 'Renderiza el coro SATB a audio WAV para arrastrarlo a Logic como sample.'],
+    '#exportBatch': ['⚡ Lote', 'Descarga de golpe varios MIDIs distintos con la configuración actual: perfecto para tener material donde elegir.'],
+    '#batchCount': ['Cuántos en el lote', 'Número de MIDIs que genera el lote (5, 10 o 20).'],
+    '#roll': ['✏ Piano roll', 'Edita la melodía a mano: clic crea una nota, arrastrar la mueve, el borde derecho la alarga, clic derecho la borra y Ctrl+Z deshace.'],
+    '#privateMode': ['🤫 Modo privado', 'Márcalo en TU equipo para que tus pruebas no suban el contador público de visitas. Se recuerda entre sesiones.'],
+  };
+
+  function initHelp() {
+    for (const [sel, pair] of Object.entries(HELP)) {
+      let els = [];
+      try { els = document.querySelectorAll(sel); } catch (e) { continue; }
+      els.forEach((el) => {
+        el.setAttribute('data-help-title', pair[0]);
+        el.setAttribute('data-help', pair[1]);
+      });
+    }
+    const scr = $('helpScreen'), tt = $('helpTitle'), tx = $('helpText');
+    if (!scr || !tt || !tx) return;
+    const def = [tt.textContent, tx.textContent];
+    const show = (el) => {
+      const t = el.getAttribute('data-help-title');
+      if (!t) return;
+      tt.textContent = t;
+      tx.textContent = el.getAttribute('data-help') || '';
+      scr.classList.add('active');
+    };
+    const reset = () => { tt.textContent = def[0]; tx.textContent = def[1]; scr.classList.remove('active'); };
+    document.addEventListener('mouseover', (e) => {
+      const el = e.target && e.target.closest ? e.target.closest('[data-help]') : null;
+      if (el) show(el); else reset();
+    });
+    document.addEventListener('focusin', (e) => {
+      const el = e.target && e.target.closest ? e.target.closest('[data-help]') : null;
+      if (el) show(el);
+    });
+  }
+
+  // ---------- v32: contador de visitas (solo web pública, 1 por sesión, modo privado) ----------
+  function setupVisitorCounter() {
+    const chk = $('privateMode');
+    let priv = false;
+    try { priv = localStorage.getItem('tg-private') === '1'; } catch (e) {}
+    if (chk) {
+      chk.checked = priv;
+      chk.addEventListener('change', () => {
+        try { localStorage.setItem('tg-private', chk.checked ? '1' : '0'); } catch (e) {}
+        const img = $('visitCounter');
+        if (img && chk.checked) img.style.display = 'none';
+        $('status').textContent = chk.checked ? '🤫 Modo privado: tus visitas no cuentan' : '👥 Modo público: contando visitas';
+        setTimeout(() => { if (!$('status').textContent.startsWith('ℹ')) $('status').textContent = ''; }, 3000);
+      });
+    }
+    if (priv) return;
+    // solo cuenta en la web pública (nunca en local o pruebas)
+    if (location.hostname !== 'bambybpm.github.io') return;
+    // máximo un conteo por sesión de navegador (no cuenta cada recarga)
+    try {
+      if (sessionStorage.getItem('tg-counted')) return;
+      sessionStorage.setItem('tg-counted', '1');
+    } catch (e) {}
+    const img = $('visitCounter');
+    if (!img) return;
+    img.addEventListener('load', () => { img.style.display = ''; });
+    img.src = 'https://count.getloli.com/get/@trance-generator-bambybpm';
+  }
+
   // ---------- Arranque ----------
+  initHelp();
+  setupVisitorCounter();
   loadInitial();
   syncChordCells();
   refreshPresetList();
   generate();
   // indicador de versión: si no pone v8, el navegador tiene una copia vieja en caché
-  $('status').textContent = '✓ v31 cargada';
+  $('status').textContent = '✓ v32 cargada';
   setTimeout(() => { if (!$('status').textContent.startsWith('ℹ')) $('status').textContent = ''; }, 3000);
 })();
