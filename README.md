@@ -93,6 +93,9 @@ Ideal para ensayar la escala, practicar o crear intro/rolls a partir de ella.
 | Exportar lote | Genera y descarga 5, 10 o 20 melodías distintas de una vez con tu configuración actual |
 | Controles | Tonalidad, escala, estilo, compases (4/8/16), octava, BPM 120–150, densidad, semilla — la densidad afecta a todos los estilos (v30) |
 
+### Melodías con más emoción (v31)
+Los estilos de arpegio (*Uplifting arpegio*, *Trance gate*, *Psytrance*) ya no rotan 3 notas de acorde (efecto "morse"): ahora usan el **motor de motivos** — contorno con arco de tensión que sube y remata, notas de paso en los pulsos débiles, anclaje armónico en el primer pulso de cada tiempo, y la frase B invierte el arco. Además, *Trance gate* ya no se queda mudo en los compases impares (bug), y *Psytrance* conserva su galope con stab de octava.
+
 ### Interfaz horizontal + LEDs (v30)
 Layout en dos columnas para aprovechar la pantalla en horizontal (menos scroll vertical; en pantallas estrechas vuelve a apilarse solo). **LEDs de estado**: cada casilla activa se ilumina en verde, el grupo MIDI externo enciende su LED cuando hay un `.mid` cargado y el botón Reproducir se pone rojo mientras suena.
 

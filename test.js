@@ -389,6 +389,56 @@ const bufD = E.buildMidiFile({ notes: [], chords: [], drums: sdrop.drums, meta: 
   check('densidad v30: uplifting-arp conserva los tiempos fuertes', sparse.notes.some((n) => n.start % 16 === 0));
 }
 
+// 7o. v31: melodías con más emoción (motivos en los arpegios + gate completo)
+{
+  const closingStep = (bars) => (bars - 1) * E.STEPS_PER_BAR + 12; // nota de cierre (tónica final)
+  // gate ya no se queda mudo en los compases impares
+  const gate = E.generate({ rootPc: 9, scale: 'minor', bars: 8, seed: 99, style: 'gate', density: 0.8 });
+  const perBar = Array(8).fill(0);
+  for (const n of gate.notes) perBar[Math.floor(n.start / E.STEPS_PER_BAR)]++;
+  check('v31 gate: suena en los 8 compases (antes mudo en los impares)', perBar.every((c) => c > 0));
+
+  // los arpegios tienen contorno melódico (rango y variedad), ya no 3 notas rotando
+  for (const style of ['uplifting-arp', 'gate', 'psytrance']) {
+    const s = E.generate({ rootPc: 9, scale: 'minor', bars: 8, seed: 42, style, density: 0.8 });
+    const lead = s.notes.filter((n) => n.start !== closingStep(8));
+    const range = Math.max(...lead.map((n) => n.midi)) - Math.min(...lead.map((n) => n.midi));
+    const distinct = new Set(lead.map((n) => n.midi)).size;
+    check(`v31 ${style}: contorno melódico (rango ${range} st, ${distinct} notas distintas)`, range >= 12 && distinct >= 6);
+  }
+
+  // coherencia armónica: las anclas (primer pulso de cada tiempo) son del acorde,
+  // salvo la nota de cierre (tónica final intencional)
+  const chordPcs = (rootPc, steps, deg) => {
+    const pcs = new Set();
+    for (const d of [deg, deg + 2, deg + 4]) {
+      const oct = Math.floor(d / 7), idx = ((d % 7) + 7) % 7;
+      pcs.add(((60 + rootPc + steps[idx] + 12 * oct) % 12 + 12) % 12);
+    }
+    return pcs;
+  };
+  let bad = 0, total = 0;
+  for (const style of ['uplifting-arp', 'psytrance', 'pluck-melody']) {
+    for (let seed = 1; seed <= 5; seed++) {
+      const s = E.generate({ rootPc: 9, scale: 'minor', bars: 8, seed, style, density: 0.75 });
+      const prog = s.meta.progressionDegs, steps = s.meta.scaleSteps;
+      for (const n of s.notes) {
+        if (n.start === closingStep(8)) continue;
+        if (n.start % 4 !== 0) continue;
+        total++;
+        const pcs = chordPcs(s.meta.rootPc, steps, prog[Math.floor(n.start / E.STEPS_PER_BAR) % prog.length]);
+        if (!pcs.has(((n.midi % 12) + 12) % 12)) bad++;
+      }
+    }
+  }
+  check(`v31: anclas armónicamente coherentes (${bad} fuera de ${total})`, bad === 0);
+
+  // psytrance conserva su stab de octava
+  const psy = E.generate({ rootPc: 9, scale: 'minor', bars: 8, seed: 7, style: 'psytrance', density: 0.9 });
+  const stabNotes = psy.notes.filter((n) => (n.start % 8) >= 6);
+  check('v31 psytrance: conserva el galope con stab', stabNotes.length > 0);
+}
+
 // 8. Guardar ejemplo
 fs.writeFileSync('ejemplo.mid', buf);
 
