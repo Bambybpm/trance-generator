@@ -7,7 +7,7 @@
 <script>
   // Si publico una versión nueva, fuerza una recarga limpia una sola vez
   (function () {
-    var APP_VERSION = 35;
+    var APP_VERSION = 36;
     try {
       if (localStorage.getItem('tg-version') !== String(APP_VERSION)) {
         localStorage.setItem('tg-version', String(APP_VERSION));
@@ -98,7 +98,7 @@
   }
   #helpTitle { color: var(--accent2); font-weight: 700; flex: none; text-shadow: 0 0 8px rgba(0, 212, 255, 0.5); }
   #helpText { color: #b9c4e8; }
-  #visitText { display: none; font-family: Arial, Helvetica, sans-serif; color: #ffffff; font-size: 17px; letter-spacing: 1px; vertical-align: middle; }
+  #visitText { display: none; font-family: Arial, Helvetica, sans-serif; color: #ffffff; font-size: 14px; letter-spacing: 1px; vertical-align: middle; }
   footer code { color: var(--accent2); }
 
   /* --- v11: chips de preset --- */
@@ -372,10 +372,10 @@
 
   <footer><span id="counterWrap"><span id="visitText" style="display:none"></span></span>
     <label class="check" style="text-transform:none;letter-spacing:0;margin:0 8px;vertical-align:middle"><input type="checkbox" id="privateMode"> 🤫 modo privado</label>
-    · El archivo <code>.mid</code> se puede arrastrar directamente a una pista de Logic Pro, Ableton, FL Studio, etc. · <span id="version">v35</span></footer>
+    · El archivo <code>.mid</code> se puede arrastrar directamente a una pista de Logic Pro, Ableton, FL Studio, etc. · <span id="version">v36</span></footer>
 </div>
 
-<script src="engine.js?v=35"></script>
-<script src="app.js?v=35"></script>
+<script src="engine.js?v=36"></script>
+<script src="app.js?v=36"></script>
 </body>
 </html>
