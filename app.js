@@ -1221,35 +1221,32 @@
     });
   }
 
-  // ---------- v33: contador de visitas (siempre visible; 1 conteo por sesión; privado = no cuenta pero se ve) ----------
+  // ---------- v35: contador de visitas como texto sencillo (Arial blanco); 1 conteo por sesión; privado = no cuenta pero se ve ----------
   function setupVisitorCounter() {
     const NAME = 'trance-generator-bambybpm';
-    const BASE = 'https://count.getloli.com/get/@' + NAME + '?theme=nixietube-1';
+    const COUNT_URL = 'https://count.getloli.com/get/@' + NAME;
     const API = 'https://count.getloli.com/api/stats/series/' + NAME;
     const chk = $('privateMode');
-    const img = $('visitCounter');
-    const fb = $('counterFallback');
+    const el = $('visitText');
 
-    function errorContador() {
-      if (!img) return;
-      img.style.display = 'none';
-      if (fb) fb.style.display = '';
+    function pinta(total) {
+      if (!el) return;
+      el.textContent = '\uD83D\uDC65 ' + total + (total === 1 ? ' visita' : ' visitas');
+      el.style.display = '';
     }
-    function contarVisita() { // cuenta 1 y muestra el número actualizado
-      if (!img) return;
-      const onLoad = () => { img.removeEventListener('load', onLoad); img.style.display = ''; if (fb) fb.style.display = 'none'; };
-      img.addEventListener('load', onLoad);
-      img.src = BASE;
-    }
-    function vistaSinContar() { // muestra el total actual sin incrementarlo (API + num=)
-      if (!img) return;
-      if (typeof fetch !== 'function') { errorContador(); return; }
+    function leeTotal() { // lee el número actual sin contar nada (API JSON)
+      if (!el || typeof fetch !== 'function') return;
       fetch(API).then((r) => r.json()).then((d) => {
-        const total = d && typeof d.total === 'number' ? d.total : 0;
-        img.style.display = '';
-        if (fb) fb.style.display = 'none';
-        img.src = BASE + '&num=' + Math.max(1, total);
-      }).catch(() => errorContador());
+        if (d && typeof d.total === 'number') pinta(Math.max(1, d.total));
+      }).catch(() => {});
+    }
+    function cuentaYLee() { // cuenta 1 y luego lee el total actualizado
+      if (!el) return;
+      if (typeof Image !== 'function') { leeTotal(); return; }
+      const probe = new Image();
+      probe.onload = leeTotal;
+      probe.onerror = leeTotal;
+      probe.src = COUNT_URL;
     }
 
     let priv = false;
@@ -1258,21 +1255,20 @@
       chk.checked = priv;
       chk.addEventListener('change', () => {
         try { localStorage.setItem('tg-private', chk.checked ? '1' : '0'); } catch (e) {}
-        $('status').textContent = chk.checked ? '🤫 Modo privado: tus visitas no cuentan' : '👥 Modo público: contando tus visitas';
-        setTimeout(() => { if (!$('status').textContent.startsWith('ℹ')) $('status').textContent = ''; }, 3000);
-        if (chk.checked) vistaSinContar(); else contarVisita();
+        $('status').textContent = chk.checked ? '\uD83E\uDD2B Modo privado: tus visitas no cuentan' : '\uD83D\uDC65 Modo público: contando tus visitas';
+        setTimeout(() => { if (!$('status').textContent.startsWith('\u2139')) $('status').textContent = ''; }, 3000);
+        if (chk.checked) leeTotal(); else cuentaYLee();
       });
     }
     // solo cuenta/muestra en la web pública (nunca en local o pruebas)
     if (location.hostname !== 'bambybpm.github.io') return;
-    if (!img) return;
-    img.addEventListener('error', errorContador);
+    if (!el) return;
     let counted = false;
     try { counted = !!sessionStorage.getItem('tg-counted'); } catch (e) {}
-    if (priv || counted) { vistaSinContar(); return; }
+    if (priv || counted) { leeTotal(); return; }
     // máximo un conteo por sesión de navegador (recargar no infla el número)
     try { sessionStorage.setItem('tg-counted', '1'); } catch (e) {}
-    contarVisita();
+    cuentaYLee();
   }
 
   // ---------- Arranque ----------
@@ -1283,6 +1279,6 @@
   refreshPresetList();
   generate();
   // indicador de versión: si no pone v8, el navegador tiene una copia vieja en caché
-  $('status').textContent = '✓ v34 cargada';
+  $('status').textContent = '✓ v35 cargada';
   setTimeout(() => { if (!$('status').textContent.startsWith('ℹ')) $('status').textContent = ''; }, 3000);
 })();
