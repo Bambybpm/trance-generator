@@ -1233,7 +1233,7 @@
       if (!img || typeof fetch !== 'function') return;
       fetch(API).then((r) => r.json()).then((d) => {
         if (d && typeof d.total === 'number' && d.total > 0) {
-          img.src = BASE + '?theme=morden-num&padding=0&num=' + d.total + '&s=' + Date.now();
+          img.src = BASE + '?theme=3d-num&padding=0&num=' + d.total + '&s=' + Date.now();
           if (wrap) wrap.style.display = 'inline';
         }
       }).catch(() => {});
@@ -1241,7 +1241,7 @@
     function contarYMostrar() { // primera carga de la sesión: cuenta 1 y muestra el número nuevo
       if (!img) return;
       if (wrap) wrap.style.display = 'inline';
-      img.src = BASE + '?theme=morden-num&padding=0';
+      img.src = BASE + '?theme=3d-num&padding=0';
     }
 
     let priv = false;
@@ -1274,6 +1274,6 @@
   refreshPresetList();
   generate();
   // indicador de versión: si no pone v8, el navegador tiene una copia vieja en caché
-  $('status').textContent = '✓ v38 cargada';
+  $('status').textContent = '✓ v39 cargada';
   setTimeout(() => { if (!$('status').textContent.startsWith('ℹ')) $('status').textContent = ''; }, 3000);
 })();

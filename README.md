@@ -93,7 +93,7 @@ Ideal para ensayar la escala, practicar o crear intro/rolls a partir de ella.
 | Exportar lote | Genera y descarga 5, 10 o 20 melodías distintas de una vez con tu configuración actual |
 | Controles | Tonalidad, escala, estilo, compases (4/8/16), octava, BPM 120–150, densidad, semilla — la densidad afecta a todos los estilos (v30) |
 
-### Contador de visitas + modo privado (v32 · mejorado en v38)
+### Contador de visitas + modo privado (v32 · mejorado en v39)
 En el pie de página aparece un **contador de visitas** para saber cuánta gente ha probado la web. Reglas:
 - Números **planos y discretos** (v37/v38): dígitos simples a tamaño de texto, sin dibujos (bug de visibilidad corregido en v38). Si el servicio no responde, no se muestra.
 - Solo cuenta en la web pública (`bambybpm.github.io`) — en archivos locales o pruebas no cuenta nada.

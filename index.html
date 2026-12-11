@@ -7,7 +7,7 @@
 <script>
   // Si publico una versión nueva, fuerza una recarga limpia una sola vez
   (function () {
-    var APP_VERSION = 38;
+    var APP_VERSION = 39;
     try {
       if (localStorage.getItem('tg-version') !== String(APP_VERSION)) {
         localStorage.setItem('tg-version', String(APP_VERSION));
@@ -373,10 +373,10 @@
 
   <footer><span id="counterWrap">👥 <img id="visitCounter" alt="visitas"></span>
     <label class="check" style="text-transform:none;letter-spacing:0;margin:0 8px;vertical-align:middle"><input type="checkbox" id="privateMode"> 🤫 modo privado</label>
-    · El archivo <code>.mid</code> se puede arrastrar directamente a una pista de Logic Pro, Ableton, FL Studio, etc. · <span id="version">v38</span></footer>
+    · El archivo <code>.mid</code> se puede arrastrar directamente a una pista de Logic Pro, Ableton, FL Studio, etc. · <span id="version">v39</span></footer>
 </div>
 
-<script src="engine.js?v=38"></script>
-<script src="app.js?v=38"></script>
+<script src="engine.js?v=39"></script>
+<script src="app.js?v=39"></script>
 </body>
 </html>
