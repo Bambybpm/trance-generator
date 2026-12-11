@@ -1221,45 +1221,27 @@
     });
   }
 
-  // ---------- v36: contador de visitas como texto (Arial); el número se lee del SVG del servicio al contar y de la API al ver sin contar ----------
+  // ---------- v37: contador de visitas — imagen de dígitos planos al contar (vía 100% fiable); vista sin contar vía API ----------
   function setupVisitorCounter() {
-    const NAME = 'trance-generator-bambybpm';
-    const COUNT_URL = 'https://count.getloli.com/get/@' + NAME;
-    const API = 'https://count.getloli.com/api/stats/series/' + NAME;
+    const BASE = 'https://count.getloli.com/get/@trance-generator-bambybpm';
+    const API = 'https://count.getloli.com/api/stats/series/trance-generator-bambybpm';
     const chk = $('privateMode');
-    const el = $('visitText');
+    const wrap = $('counterWrap');
+    const img = $('visitCounter');
 
-    function pinta(total) {
-      if (!el) return;
-      el.textContent = '\uD83D\uDC65 ' + total + (total === 1 ? ' visita' : ' visitas');
-      el.style.display = '';
-    }
-    function guarda(total) {
-      try { localStorage.setItem('tg-visitas', String(total)); } catch (e) {}
-    }
-    function cacheLee() {
-      try { const v = parseInt(localStorage.getItem('tg-visitas'), 10); return isFinite(v) && v > 0 ? v : 0; } catch (e) { return 0; }
-    }
-    function leeAPI() { // lee el total actual SIN contar (JSON de estadísticas); si falla, usa la caché
-      if (!el) return;
-      if (typeof fetch !== 'function') { const c = cacheLee(); if (c) pinta(c); return; }
+    function vistaSinContar() { // muestra el número fijo vía API (num=) sin incrementar; si falla, queda oculto
+      if (!img || typeof fetch !== 'function') return;
       fetch(API).then((r) => r.json()).then((d) => {
-        if (d && typeof d.total === 'number' && d.total > 0) { guarda(d.total); pinta(d.total); }
-        else { const c = cacheLee(); if (c) pinta(c); }
-      }).catch(() => { const c = cacheLee(); if (c) pinta(c); });
+        if (d && typeof d.total === 'number' && d.total > 0) {
+          img.src = BASE + '?theme=morden-num&padding=0&num=' + d.total + '&s=' + Date.now();
+          if (wrap) wrap.style.display = '';
+        }
+      }).catch(() => {});
     }
-    function cuentaYLee() { // cuenta 1: la respuesta SVG trae el número actualizado y lo leemos de ahí
-      if (!el) return;
-      if (typeof fetch !== 'function') {
-        if (typeof Image === 'function') { const probe = new Image(); probe.src = COUNT_URL; }
-        leeAPI(); return;
-      }
-      fetch(COUNT_URL).then((r) => r.text()).then((txt) => {
-        const seq = (txt.match(/xlink:href="#([0-9])"/g) || []).map((t) => t.replace(/\D/g, '')).join('');
-        const n = parseInt(seq, 10);
-        if (isFinite(n) && n > 0) { guarda(n); pinta(n); }
-        else leeAPI();
-      }).catch(() => leeAPI());
+    function contarYMostrar() { // primera carga de la sesión: cuenta 1 y muestra el número nuevo
+      if (!img) return;
+      if (wrap) wrap.style.display = '';
+      img.src = BASE + '?theme=morden-num&padding=0';
     }
 
     let priv = false;
@@ -1270,18 +1252,18 @@
         try { localStorage.setItem('tg-private', chk.checked ? '1' : '0'); } catch (e) {}
         $('status').textContent = chk.checked ? '\uD83E\uDD2B Modo privado: tus visitas no cuentan' : '\uD83D\uDC65 Modo público: contando tus visitas';
         setTimeout(() => { if (!$('status').textContent.startsWith('\u2139')) $('status').textContent = ''; }, 3000);
-        if (chk.checked) leeAPI(); else cuentaYLee();
+        if (chk.checked) { if (wrap) wrap.style.display = 'none'; vistaSinContar(); }
+        else contarYMostrar();
       });
     }
     // solo cuenta/muestra en la web pública (nunca en local o pruebas)
     if (location.hostname !== 'bambybpm.github.io') return;
-    if (!el) return;
     let counted = false;
     try { counted = !!sessionStorage.getItem('tg-counted'); } catch (e) {}
-    if (priv || counted) { leeAPI(); return; }
+    if (priv || counted) { vistaSinContar(); return; }
     // máximo un conteo por sesión de navegador (recargar no infla el número)
     try { sessionStorage.setItem('tg-counted', '1'); } catch (e) {}
-    cuentaYLee();
+    contarYMostrar();
   }
 
   // ---------- Arranque ----------
@@ -1292,6 +1274,6 @@
   refreshPresetList();
   generate();
   // indicador de versión: si no pone v8, el navegador tiene una copia vieja en caché
-  $('status').textContent = '✓ v36 cargada';
+  $('status').textContent = '✓ v37 cargada';
   setTimeout(() => { if (!$('status').textContent.startsWith('ℹ')) $('status').textContent = ''; }, 3000);
 })();
