@@ -1188,7 +1188,7 @@
     '#exportBatch': ['⚡ Lote', 'Descarga de golpe varios MIDIs distintos con la configuración actual: perfecto para tener material donde elegir.'],
     '#batchCount': ['Cuántos en el lote', 'Número de MIDIs que genera el lote (5, 10 o 20).'],
     '#roll': ['✏ Piano roll', 'Edita la melodía a mano: clic crea una nota, arrastrar la mueve, el borde derecho la alarga, clic derecho la borra y Ctrl+Z deshace.'],
-    '#privateMode': ['🤫 Modo privado', 'Márcalo en TU equipo para que tus pruebas no suban el contador público de visitas. Se recuerda entre sesiones.'],
+    '#privateMode': ['🤫 Modo privado', 'Márcalo en TU equipo para que tus pruebas no suban el contador: tus visitas no cuentan, pero seguirás viendo el número. Se recuerda entre sesiones.'],
   };
 
   function initHelp() {
@@ -1221,33 +1221,58 @@
     });
   }
 
-  // ---------- v32: contador de visitas (solo web pública, 1 por sesión, modo privado) ----------
+  // ---------- v33: contador de visitas (siempre visible; 1 conteo por sesión; privado = no cuenta pero se ve) ----------
   function setupVisitorCounter() {
+    const NAME = 'trance-generator-bambybpm';
+    const BASE = 'https://count.getloli.com/get/@' + NAME;
+    const API = 'https://count.getloli.com/api/stats/series/' + NAME;
     const chk = $('privateMode');
+    const img = $('visitCounter');
+    const fb = $('counterFallback');
+
+    function errorContador() {
+      if (!img) return;
+      img.style.display = 'none';
+      if (fb) fb.style.display = '';
+    }
+    function contarVisita() { // cuenta 1 y muestra el número actualizado
+      if (!img) return;
+      const onLoad = () => { img.removeEventListener('load', onLoad); img.style.display = ''; if (fb) fb.style.display = 'none'; };
+      img.addEventListener('load', onLoad);
+      img.src = BASE;
+    }
+    function vistaSinContar() { // muestra el total actual sin incrementarlo (API + num=)
+      if (!img) return;
+      if (typeof fetch !== 'function') { errorContador(); return; }
+      fetch(API).then((r) => r.json()).then((d) => {
+        const total = d && typeof d.total === 'number' ? d.total : 0;
+        img.style.display = '';
+        if (fb) fb.style.display = 'none';
+        img.src = BASE + '?num=' + Math.max(1, total);
+      }).catch(() => errorContador());
+    }
+
     let priv = false;
     try { priv = localStorage.getItem('tg-private') === '1'; } catch (e) {}
     if (chk) {
       chk.checked = priv;
       chk.addEventListener('change', () => {
         try { localStorage.setItem('tg-private', chk.checked ? '1' : '0'); } catch (e) {}
-        const img = $('visitCounter');
-        if (img && chk.checked) img.style.display = 'none';
-        $('status').textContent = chk.checked ? '🤫 Modo privado: tus visitas no cuentan' : '👥 Modo público: contando visitas';
+        $('status').textContent = chk.checked ? '🤫 Modo privado: tus visitas no cuentan' : '👥 Modo público: contando tus visitas';
         setTimeout(() => { if (!$('status').textContent.startsWith('ℹ')) $('status').textContent = ''; }, 3000);
+        if (chk.checked) vistaSinContar(); else contarVisita();
       });
     }
-    if (priv) return;
-    // solo cuenta en la web pública (nunca en local o pruebas)
+    // solo cuenta/muestra en la web pública (nunca en local o pruebas)
     if (location.hostname !== 'bambybpm.github.io') return;
-    // máximo un conteo por sesión de navegador (no cuenta cada recarga)
-    try {
-      if (sessionStorage.getItem('tg-counted')) return;
-      sessionStorage.setItem('tg-counted', '1');
-    } catch (e) {}
-    const img = $('visitCounter');
     if (!img) return;
-    img.addEventListener('load', () => { img.style.display = ''; });
-    img.src = 'https://count.getloli.com/get/@trance-generator-bambybpm';
+    img.addEventListener('error', errorContador);
+    let counted = false;
+    try { counted = !!sessionStorage.getItem('tg-counted'); } catch (e) {}
+    if (priv || counted) { vistaSinContar(); return; }
+    // máximo un conteo por sesión de navegador (recargar no infla el número)
+    try { sessionStorage.setItem('tg-counted', '1'); } catch (e) {}
+    contarVisita();
   }
 
   // ---------- Arranque ----------
@@ -1258,6 +1283,6 @@
   refreshPresetList();
   generate();
   // indicador de versión: si no pone v8, el navegador tiene una copia vieja en caché
-  $('status').textContent = '✓ v32 cargada';
+  $('status').textContent = '✓ v33 cargada';
   setTimeout(() => { if (!$('status').textContent.startsWith('ℹ')) $('status').textContent = ''; }, 3000);
 })();

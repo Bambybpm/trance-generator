@@ -93,11 +93,12 @@ Ideal para ensayar la escala, practicar o crear intro/rolls a partir de ella.
 | Exportar lote | Genera y descarga 5, 10 o 20 melodías distintas de una vez con tu configuración actual |
 | Controles | Tonalidad, escala, estilo, compases (4/8/16), octava, BPM 120–150, densidad, semilla — la densidad afecta a todos los estilos (v30) |
 
-### Contador de visitas + modo privado (v32)
+### Contador de visitas + modo privado (v32 · mejorado en v33)
 En el pie de página aparece un **contador de visitas** para saber cuánta gente ha probado la web. Reglas:
+- Siempre visible: si el servicio no responde, muestra el aviso "👥 contador no disponible ahora".
 - Solo cuenta en la web pública (`bambybpm.github.io`) — en archivos locales o pruebas no cuenta nada.
 - Cuenta **1 visita por sesión** de navegador: recargar la página no infla el número.
-- **Modo privado 🤫**: marca la casilla "modo privado" y **tus visitas dejan de contar** (se guarda entre sesiones; déjala marcada en tu iMac). Verás el contador oculto y el aviso "Modo privado: tus visitas no cuentan".
+- **Modo privado 🤫**: marca la casilla "modo privado" y **tus visitas dejan de contar** (se guarda entre sesiones; déjala marcada en tu iMac). El contador **sigue visible** — ves cuánta gente lo usa, pero tú no sumas. Aviso: "🤫 Modo privado: tus visitas no cuentan".
 
 ### Pantalla de ayuda contextual (v32)
 En la parte inferior hay una **pantalla tipo LCD** con la etiqueta "❔ AYUDA": pasa el cursor (o navega con Tab) sobre cualquier botón, knob o sección y la pantalla muestra **para qué sirve y cómo se usa**. Al salir, vuelve al mensaje de bienvenida. Es un manual integrado — incluso para quien ya conoce la app.

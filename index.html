@@ -7,7 +7,7 @@
 <script>
   // Si publico una versión nueva, fuerza una recarga limpia una sola vez
   (function () {
-    var APP_VERSION = 32;
+    var APP_VERSION = 33;
     try {
       if (localStorage.getItem('tg-version') !== String(APP_VERSION)) {
         localStorage.setItem('tg-version', String(APP_VERSION));
@@ -370,12 +370,12 @@
     <span id="helpText">Pasa el cursor por cualquier botón, knob o sección y aquí verás para qué sirve y cómo se usa.</span>
   </div>
 
-  <footer><span id="counterWrap"><img id="visitCounter" alt="👥 visitas" style="display:none"></span>
+  <footer><span id="counterWrap"><img id="visitCounter" alt="👥 visitas" style="display:none"><span id="counterFallback" style="display:none">👥 contador no disponible ahora</span></span>
     <label class="check" style="text-transform:none;letter-spacing:0;margin:0 8px;vertical-align:middle"><input type="checkbox" id="privateMode"> 🤫 modo privado</label>
-    · El archivo <code>.mid</code> se puede arrastrar directamente a una pista de Logic Pro, Ableton, FL Studio, etc. · <span id="version">v32</span></footer>
+    · El archivo <code>.mid</code> se puede arrastrar directamente a una pista de Logic Pro, Ableton, FL Studio, etc. · <span id="version">v33</span></footer>
 </div>
 
-<script src="engine.js?v=32"></script>
-<script src="app.js?v=32"></script>
+<script src="engine.js?v=33"></script>
+<script src="app.js?v=33"></script>
 </body>
 </html>
