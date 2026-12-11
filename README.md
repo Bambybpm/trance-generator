@@ -112,6 +112,9 @@ Layout en dos columnas para aprovechar la pantalla en horizontal (menos scroll v
 ### Densidad en todos los estilos (v30)
 El knob de **densidad** ahora controla el relleno en los 11 estilos: en *Uplifting arpegio*, *Psytrance*, *Trance gate* y *Ácido (303)* se caen las notas débiles (semicorcheas y contratiempos) cuando lo bajas, y los tiempos fuertes nunca desaparecen. La cantadita mantiene su frase clásica bajo el 75% y se rellena por encima.
 
+### Interfaz hardware "TranceGen MK-II" (v40)
+Rediseño visual completo con estética de hardware físico, generado con Google Stitch e integrado sin tocar el motor: chasis oscuro con texturas, tornillos, paneles en rack de dos columnas (Presets + Forma/Carácter/MIDI externo | Estudio), botones táctiles 3D, LEDs cian/verde, botón de reproducción rojo tipo píldora, knobs con arco luminoso y **pantalla LCD fija inferior** que mantiene la ayuda contextual (y ahora también los mensajes de estado, como "✓ v40 cargada"). El resumen de la melodía (compases, notas, BPM, id) pasa a la ventanilla **PARCHE** de la cabecera. Todos los controles y funciones se conservan con sus mismos identificadores; el botón Reproducir cambia a icono ■/▶ sin recargar la página.
+
 ## Plugin para Logic Pro (Scripter)
 
 `scripter.js` convierte el motor en un **MIDI FX en tiempo real** dentro de Logic:

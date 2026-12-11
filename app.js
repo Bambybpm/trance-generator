@@ -637,14 +637,24 @@
   // ---------- Reproducción ----------
   function noteFreq(midi) { return 440 * Math.pow(2, (midi - 69) / 12); }
 
+  // v40: botón de transporte hardware (icono + etiqueta, sin machacar el interior)
+  function setPlayBtn(on) {
+    const b = $('play');
+    if (!b) return;
+    b.innerHTML = on
+      ? '<span class="play-icon" aria-hidden="true">■</span><span class="play-label">Parar</span>'
+      : '<span class="play-icon" aria-hidden="true">▶</span><span class="play-label">Reproducir</span>';
+    b.classList.toggle('is-playing', on);
+    b.classList.toggle('active', on);
+  }
+
   function play() {
     if (!song) return;
     stop();
     audio = new (window.AudioContext || window.webkitAudioContext)();
     if (audio.state === 'suspended') audio.resume();
     playing = true;
-    $('play').textContent = '■ Parar';
-    $('play').classList.add('active');
+    setPlayBtn(true);
 
     const stepSec = 60 / song.meta.bpm / 4;
     const t0 = audio.currentTime + 0.1;
@@ -760,8 +770,7 @@
 
   function stop() {
     playing = false;
-    $('play').textContent = '▶ Reproducir';
-    $('play').classList.remove('active');
+    setPlayBtn(false);
     if (playTimer) { clearTimeout(playTimer); playTimer = null; }
     if (playRAF) { cancelAnimationFrame(playRAF); playRAF = null; }
     playStartInfo = null;
@@ -1137,7 +1146,9 @@
   const HELP = {
     '#panelPresets': ['⭐ Punto de partida', 'Combos ya afinados (chips) y tus presets guardados. Empieza por aquí si no sabes por dónde: un clic y tienes una base que funciona.'],
     '#panelStudio': ['🎛 Estudio', 'El corazón de la app: tonalidad, escala, estilo, ritmo, MIDI externo, forma y azar.'],
-    '#panelForm': ['🧩 Forma & progresión', 'La progresión de acordes: 4 grados que se repiten. Cambia uno y la melodía se rehace encajando con el nuevo acorde al momento.'],
+    '#panelForm': ['🧩 Forma & progresión', 'Tonalidad, escala, compases y la progresión de acordes: 4 grados que se repiten. Cambia uno y la melodía se rehace encajando con el nuevo acorde al momento.'],
+    '#panelChar': ['🎛 Carácter', 'El modo (Melodía, Escala o Coros), el estilo, el ritmo y la semilla que da personalidad a la melodía.'],
+    '#panelMidi': ['📁 MIDI externo', 'Carga, varía y recupera tu propio archivo .mid. El LED se enciende cuando hay un MIDI cargado.'],
     '#panelActions': ['⚡ Acciones', 'Generar, reproducir con bombo, editar el piano roll y exportar todo a MIDI o WAV.'],
     '.chip': ['⭐ Preset de punto de partida', 'Un combo completo (tonalidad, escala, estilo y progresión) afinado de antemano. Un clic y ya tienes base sobre la que ajustar.'],
     '#presetList': ['Cargar preset', 'Carga uno de tus presets guardados (se guardan en este navegador).'],
@@ -1274,6 +1285,6 @@
   refreshPresetList();
   generate();
   // indicador de versión: si no pone v8, el navegador tiene una copia vieja en caché
-  $('status').textContent = '✓ v39 cargada';
+  $('status').textContent = '✓ v40 cargada';
   setTimeout(() => { if (!$('status').textContent.startsWith('ℹ')) $('status').textContent = ''; }, 3000);
 })();
