@@ -33,6 +33,9 @@ Los estilos melódicos (Pluck, Lead sostenido, Progressive, Big room) usan un **
 ### Ritmos predefinidos
 Además del modo Auto: Corcheas · Semicorcheas · Síncopa · Contratiempo. Desde v21 el selector afecta a **todos los estilos** (antes solo a Pluck, Lead sostenido y Progressive); con **Auto** cada estilo conserva su ritmo característico.
 
+### MIDI externo (v27)
+Carga cualquier `.mid` en la sección **📂 MIDI externo** y la app lo usa como melodía: se dibuja en el piano roll (editable), suena en la escucha, se exporta con acordes de la progresión actual y respeta el BPM del archivo. Con **🎲 Variación del MIDI** generas combinaciones a partir de él (encaja las notas a la escala y a la armonía del compás, y muta algunas con la semilla — cada clic da una variación distinta) y **↺ Original** recupera el MIDI tal cual. El botón ↺ de fábrica también lo limpia.
+
 ### Presets incluidos
 Combinaciones afinadas listas para usar como **chips** en la parte superior (un clic y listo): Uplifting clásico 138, Psytrance Hijaz 145, Escala corrida, Arpegio de escala, Progressive hipnótico, Lead sostenido emotivo, Canción uplifting completa, Gate psicodélico Hijazkar, Impro sobre escala, **Ácido oscuro (Frigio 145)** y **Raga nocturno (Bhairavi)**
 

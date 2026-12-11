@@ -321,6 +321,28 @@ const bufD = E.buildMidiFile({ notes: [], chords: [], drums: sdrop.drums, meta: 
   check('sostenido: nunca acorta (nota a nota)', cd.notes.every((n, i) => n.dur >= ca.notes[i].dur));
 }
 
+// 7l. MIDI externo: parseo ida-vuelta y variaciones
+{
+  const src = E.generate({ rootPc: 9, scale: 'minor', style: 'pluck-melody', bars: 8, seed: 999, density: 0.7 });
+  const bufIn = E.buildMidiFile(src);
+  const parsed = E.parseMidi(new Uint8Array(bufIn));
+  check('midi-in: parsea el propio MIDI exportado', parsed.tracks.length >= 1 && parsed.bpm === 138);
+  const lead = parsed.tracks.find((t) => /lead/i.test(t.name));
+  check('midi-in: pista Lead reconocida', !!lead && lead.notes.length === src.notes.length);
+  const n0 = lead.notes[0], o0 = src.notes[0];
+  check('midi-in: primera nota idéntica (inicio/dur/nota)', n0.start === o0.start && n0.dur === o0.dur && n0.midi === o0.midi);
+  check('midi-in: todas las notas coinciden', JSON.stringify(lead.notes) === JSON.stringify(src.notes));
+
+  const v1 = E.varyMidi(lead.notes, { seed: 5, rootPc: 9, scale: 'minor', fitScale: true, mutate: 0.35 });
+  const v2 = E.varyMidi(lead.notes, { seed: 5, rootPc: 9, scale: 'minor', fitScale: true, mutate: 0.35 });
+  const minorSteps = E.SCALES.minor.steps;
+  check('midi-vary: determinista', JSON.stringify(v1) === JSON.stringify(v2));
+  check('midi-vary: mismas posiciones rítmicas', JSON.stringify(v1.map((n) => n.start)) === JSON.stringify(lead.notes.map((n) => n.start)));
+  check('midi-vary: notas dentro de la escala', v1.every((n) => minorSteps.includes((((n.midi - 9) % 12) + 12) % 12)));
+  const acordes = E.chordsFor(8, [0, 5, 2, 6], 9, 'minor');
+  check('midi-chords: acordes por compás', acordes.length === 8 * 4 && acordes.every((c) => c.dur === E.STEPS_PER_BAR));
+}
+
 // 8. Guardar ejemplo
 fs.writeFileSync('ejemplo.mid', buf);
 
