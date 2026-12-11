@@ -7,7 +7,7 @@
 <script>
   // Si publico una versión nueva, fuerza una recarga limpia una sola vez
   (function () {
-    var APP_VERSION = 41;
+    var APP_VERSION = 42;
     try {
       if (localStorage.getItem('tg-version') !== String(APP_VERSION)) {
         localStorage.setItem('tg-version', String(APP_VERSION));
@@ -177,8 +177,15 @@
   .rackcol { display: flex; flex-direction: column; gap: 9px; min-width: 0; }
   @media (max-width: 1100px) { .rack { grid-template-columns: 1fr; } }
 
-  /* Presets — tarjetas compactas en 3 columnas */
-  .chips { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; margin-bottom: 8px; }
+  /* Presets — agrupados por categorías, tarjetas en 3 columnas */
+  .chips { display: block; margin-bottom: 8px; }
+  .chipgroup { margin-bottom: 6px; }
+  .chipgroup:last-child { margin-bottom: 0; }
+  .chipgroup-label {
+    display: block; font-family: 'Roboto Condensed', sans-serif; font-size: 9px; letter-spacing: 1.2px;
+    text-transform: uppercase; color: var(--line2); margin: 0 0 4px 2px;
+  }
+  .chipgrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; }
   .chip {
     background: var(--cont); border: 1px solid var(--line); border-radius: 4px;
     padding: 4px 8px; font-size: 10.5px; letter-spacing: 0.3px; font-weight: 600;
@@ -515,7 +522,7 @@
   <footer>
     <span id="counterWrap">👥 <img id="visitCounter" alt="visitas"></span>
     <label class="check" style="margin:0 8px"><input type="checkbox" id="privateMode"> 🤫 modo privado</label>
-    · <span id="version">v41</span>
+    · <span id="version">v42</span>
   </footer>
 
 </div>
@@ -528,7 +535,7 @@
   <span id="status"></span>
 </div>
 
-<script src="engine.js?v=41"></script>
-<script src="app.js?v=41"></script>
+<script src="engine.js?v=42"></script>
+<script src="app.js?v=42"></script>
 </body>
 </html>
