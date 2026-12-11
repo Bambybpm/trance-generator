@@ -406,14 +406,14 @@
   // ↺ Reset: configuración de fábrica (no borra presets guardados)
   $('resetAll').addEventListener('click', () => {
     applyOpts(Object.assign({}, DEFAULTS));
-    imported = null; importedBase = null; lastImpOct = 0; $('midiOriginal').disabled = true;
+    imported = null; importedBase = null; lastImpOct = 0; $('midiOriginal').disabled = true; syncMidiLed();
     generate();
     $('status').textContent = '↺ Configuración de fábrica restaurada';
     setTimeout(() => { if ($('status').textContent.startsWith('↺')) $('status').textContent = ''; }, 3000);
   });
   $('randSeed').addEventListener('click', () => {
     // v29: generar una melodía nueva saca el MIDI externo (no hace falta resetear)
-    if (imported) { imported = null; importedBase = null; $('midiOriginal').disabled = true; $('status').textContent = '🎼 MIDI externo retirado: generando con el motor'; }
+    if (imported) { imported = null; importedBase = null; $('midiOriginal').disabled = true; syncMidiLed(); $('status').textContent = '🎼 MIDI externo retirado: generando con el motor'; }
     $('seed').value = Math.floor(Math.random() * 99999) + 1;
     generate();
   });
@@ -427,7 +427,7 @@
   // "Generar": si escribiste una semilla nueva, la usa; si no, saca una nueva
   $('gen').addEventListener('click', () => {
     // v29: generar una melodía nueva saca el MIDI externo (no hace falta resetear)
-    if (imported) { imported = null; importedBase = null; $('midiOriginal').disabled = true; $('status').textContent = '🎼 MIDI externo retirado: generando con el motor'; }
+    if (imported) { imported = null; importedBase = null; $('midiOriginal').disabled = true; syncMidiLed(); $('status').textContent = '🎼 MIDI externo retirado: generando con el motor'; }
     const typed = +$('seed').value || 1;
     if (lastUsedSeed !== null && typed === lastUsedSeed) {
       $('seed').value = Math.floor(Math.random() * 999999) + 1;
@@ -644,6 +644,7 @@
     if (audio.state === 'suspended') audio.resume();
     playing = true;
     $('play').textContent = '■ Parar';
+    $('play').classList.add('active');
 
     const stepSec = 60 / song.meta.bpm / 4;
     const t0 = audio.currentTime + 0.1;
@@ -760,6 +761,7 @@
   function stop() {
     playing = false;
     $('play').textContent = '▶ Reproducir';
+    $('play').classList.remove('active');
     if (playTimer) { clearTimeout(playTimer); playTimer = null; }
     if (playRAF) { cancelAnimationFrame(playRAF); playRAF = null; }
     playStartInfo = null;
@@ -1044,6 +1046,11 @@
     }
   }
   let imported = null, importedBase = null, importedName = '';
+  // v30: LED verde en el grupo "MIDI externo" cuando hay un MIDI cargado
+  function syncMidiLed() {
+    const led = $('midiLed');
+    if (led) led.classList.toggle('on', !!(imported || importedBase));
+  }
   $('midiFile').addEventListener('change', (e) => {
     const f = e.target.files[0];
     if (!f) return;
@@ -1064,6 +1071,7 @@
         if (parsed.bpm >= 60 && parsed.bpm <= 200) { $('bpm').value = parsed.bpm; $('bpmVal').textContent = parsed.bpm; }
         generate();
         $('midiOriginal').disabled = false;
+        syncMidiLed();
         $('status').textContent = '📂 MIDI cargado: ' + importedName + ' (' + imported.length + ' notas) — 🎲 variar, ↺ original, Generar/🎲 semilla para volver al motor';
       } catch (err) {
         $('status').textContent = '⚠️ No se pudo leer ese archivo MIDI';
@@ -1130,6 +1138,6 @@
   refreshPresetList();
   generate();
   // indicador de versión: si no pone v8, el navegador tiene una copia vieja en caché
-  $('status').textContent = '✓ v29 cargada';
+  $('status').textContent = '✓ v30 cargada';
   setTimeout(() => { if (!$('status').textContent.startsWith('ℹ')) $('status').textContent = ''; }, 3000);
 })();
