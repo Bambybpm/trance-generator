@@ -7,7 +7,7 @@
 <script>
   // Si publico una versión nueva, fuerza una recarga limpia una sola vez
   (function () {
-    var APP_VERSION = 26;
+    var APP_VERSION = 27;
     try {
       if (localStorage.getItem('tg-version') !== String(APP_VERSION)) {
         localStorage.setItem('tg-version', String(APP_VERSION));
@@ -189,6 +189,13 @@
         <label class="check" style="margin-top:8px"><input type="checkbox" id="sustain"> Notas largas (sostenido)</label>
       </div>
       <div class="group">
+        <label>📂 MIDI externo</label>
+        <input type="file" id="midiFile" accept=".mid,.midi" style="margin-top:8px;font-size:12px;color:#aaa">
+        <label class="check" style="margin-top:8px"><input type="checkbox" id="midiFit" checked> Encajar a la escala al cargar</label>
+        <button id="midiVary" style="margin-top:8px">🎲 Variación del MIDI</button>
+        <button id="midiOriginal" style="margin-top:8px" disabled>↺ Original</button>
+      </div>
+      <div class="group">
         <label>🧩 Forma</label>
         <label style="text-transform:none;letter-spacing:0">Compases</label>
         <select id="bars">
@@ -312,10 +319,10 @@
     <div class="meta" id="meta"></div>
   </div>
 
-  <footer>El archivo <code>.mid</code> se puede arrastrar directamente a una pista de Logic Pro, Ableton, FL Studio, etc. · <span id="version">v26</span></footer>
+  <footer>El archivo <code>.mid</code> se puede arrastrar directamente a una pista de Logic Pro, Ableton, FL Studio, etc. · <span id="version">v27</span></footer>
 </div>
 
-<script src="engine.js?v=26"></script>
-<script src="app.js?v=26"></script>
+<script src="engine.js?v=27"></script>
+<script src="app.js?v=27"></script>
 </body>
 </html>

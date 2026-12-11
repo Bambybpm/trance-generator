@@ -255,6 +255,20 @@
         song.drums = E.buildDrums({ seed: o.seed, bars: song.meta.bars, density: o.density });
       }
     }
+    // v27: si hay un MIDI cargado (modo melodía sin sección), la melodía ES el MIDI importado
+    if (imported && o.mode === 'melody' && (!o.section || o.section === 'none')) {
+      const barsImp = Math.max(2, Math.ceil(Math.max(...imported.map((n) => n.start + n.dur)) / E.STEPS_PER_BAR));
+      const base = E.generate(o); // conserva clave, progresión y metadatos
+      song = {
+        notes: imported,
+        chords: o.includeChords ? E.chordsFor(barsImp, currentProgDegs(), o.rootPc, o.scale) : [],
+        meta: Object.assign({}, base.meta, {
+          bars: barsImp,
+          totalSteps: barsImp * E.STEPS_PER_BAR,
+          form: '📂 ' + (importedName || 'MIDI cargado'),
+        }),
+      };
+    }
     undoStack = [];
     $('undo').disabled = true;
     drawRoll();
@@ -392,6 +406,7 @@
   // ↺ Reset: configuración de fábrica (no borra presets guardados)
   $('resetAll').addEventListener('click', () => {
     applyOpts(Object.assign({}, DEFAULTS));
+    imported = null; importedBase = null; $('midiOriginal').disabled = true;
     generate();
     $('status').textContent = '↺ Configuración de fábrica restaurada';
     setTimeout(() => { if ($('status').textContent.startsWith('↺')) $('status').textContent = ''; }, 3000);
@@ -993,6 +1008,48 @@
     setTimeout(() => $('status').textContent = '', 3000);
   });
 
+  // ---------- MIDI externo (v27) ----------
+  let imported = null, importedBase = null, importedName = '';
+  $('midiFile').addEventListener('change', (e) => {
+    const f = e.target.files[0];
+    if (!f) return;
+    const r = new FileReader();
+    r.onload = () => {
+      try {
+        const parsed = E.parseMidi(new Uint8Array(r.result));
+        const tr = parsed.tracks.find((t) => /lead/i.test(t.name)) || parsed.tracks.slice().sort((a, b) => b.notes.length - a.notes.length)[0];
+        if (!tr) { $('status').textContent = '⚠️ Ese MIDI no tiene notas'; return; }
+        importedBase = tr.notes;
+        importedName = f.name.replace(/\.(midi?|MIDI?)$/, '');
+        if ($('midiFit').checked) {
+          imported = E.varyMidi(importedBase, { seed: 1, rootPc: +$('root').value, scale: $('scale').value, fitScale: true, mutate: 0 });
+        } else {
+          imported = importedBase.map((n) => Object.assign({}, n));
+        }
+        if (parsed.bpm >= 60 && parsed.bpm <= 200) { $('bpm').value = parsed.bpm; $('bpmVal').textContent = parsed.bpm; }
+        generate();
+        $('midiOriginal').disabled = false;
+        $('status').textContent = '📂 MIDI cargado: ' + importedName + ' (' + imported.length + ' notas) — 🎲 para variar, ↺ para el original';
+      } catch (err) {
+        $('status').textContent = '⚠️ No se pudo leer ese archivo MIDI';
+      }
+    };
+    r.readAsArrayBuffer(f);
+  });
+  $('midiVary').addEventListener('click', () => {
+    if (!importedBase) { $('status').textContent = 'ℹ️ Carga primero un MIDI en la sección 📂'; return; }
+    imported = E.varyMidi(importedBase, { seed: +$('seed').value || 1, rootPc: +$('root').value, scale: $('scale').value, fitScale: true, mutate: 0.35, prog: currentProgDegs() });
+    $('seed').value = (+$('seed').value || 1) + 1; // la siguiente 🎲 dará otra variación distinta
+    generate();
+    $('status').textContent = '🎲 Variación del MIDI (' + importedName + ')';
+  });
+  $('midiOriginal').addEventListener('click', () => {
+    if (!importedBase) return;
+    imported = importedBase.map((n) => Object.assign({}, n));
+    generate();
+    $('status').textContent = '↺ MIDI original restaurado';
+  });
+
   // ---------- Chips de preset (v11) ----------
   BUILT_INS.forEach((p) => {
     const b = document.createElement('button');
@@ -1037,6 +1094,6 @@
   refreshPresetList();
   generate();
   // indicador de versión: si no pone v8, el navegador tiene una copia vieja en caché
-  $('status').textContent = '✓ v26 cargada';
+  $('status').textContent = '✓ v27 cargada';
   setTimeout(() => { if (!$('status').textContent.startsWith('ℹ')) $('status').textContent = ''; }, 3000);
 })();

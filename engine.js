@@ -190,7 +190,7 @@
             len: Math.min(last ? 3 + Math.floor(rnd() * 4) : 2, STEPS_PER_PHRASE - s),
             vel: strong ? 1.0 : (rnd() > 0.35 ? 0.8 : 0.65),
           });
-          if (!last && rnd() < fillP) {
+          if (!last && fillP > 0 && rnd() < fillP) {
             // nota de paso en semicorchea (relleno solo con densidad alta)
             onsets.push({ step: s + 1, len: 1, vel: 0.55 + rnd() * 0.15 });
             s += 1;
@@ -1034,7 +1034,121 @@
     return new Uint8Array([...header, ...tracks.flat()]);
   }
 
-  const api = { generate, generateArrangement, generateSection, generateChoir, generateScale, buildDrums, buildMidiFile, SECTION_DEFS, SCALES, STYLES, RHYTHMS, FIGURES, PURE_FIGURES, PROGRESSIONS, NOTE_NAMES, PPQ, STEPS_PER_BAR };
+  // ---- MIDI externo (v27): leer un .mid y trabajar a partir de él ----
+  function parseMidi(u8) {
+    const d = (u8 instanceof Uint8Array) ? u8 : new Uint8Array(u8);
+    const v = new DataView(d.buffer, d.byteOffset, d.byteLength);
+    let p = 0;
+    const u32 = () => { const x = v.getUint32(p); p += 4; return x; };
+    const u16 = () => { const x = v.getUint16(p); p += 2; return x; };
+    const u8v = () => v.getUint8(p++);
+    const vlq = () => { let x = 0, b; do { b = u8v(); x = (x << 7) | (b & 0x7f); } while (b & 0x80); return x; };
+    if (u32() !== 0x4d546864) throw new Error('no-MIDI');
+    u32(); // longitud de cabecera
+    u16(); // formato (0/1/2)
+    const ntrks = u16();
+    const division = u16();
+    let bpm = 120;
+    const tracks = [];
+    for (let t = 0; t < ntrks && p + 8 <= v.byteLength; t++) {
+      if (u32() !== 0x4d54726b) break;
+      const tlen = u32();
+      const end = p + tlen;
+      let tick = 0, run = 0;
+      const on = {}, notes = [];
+      let name = '';
+      while (p < end) {
+        tick += vlq();
+        let st = u8v();
+        if (st < 0x80) { p--; st = run; } else if (st < 0xf0) run = st;
+        if (st === 0xff) {
+          const type = u8v(); const l = vlq();
+          if (type === 0x03 && !name) { let nm = ''; for (let i = 0; i < Math.min(l, 32); i++) nm += String.fromCharCode(d[p + i]); name = nm; }
+          else if (type === 0x51 && l >= 3) { bpm = Math.round(60000000 / ((d[p] << 16) | (d[p + 1] << 8) | d[p + 2])); }
+          p += l;
+        } else if (st === 0xf0 || st === 0xf7) {
+          p += vlq();
+        } else {
+          const cmd = st & 0xf0;
+          if (cmd === 0x90 && v.getUint8(p + 1) > 0) {
+            on[(st & 15) * 128 + v.getUint8(p)] = [tick, v.getUint8(p + 1)];
+            p += 2;
+          } else if (cmd === 0x80 || cmd === 0x90) {
+            const k = (st & 15) * 128 + v.getUint8(p);
+            if (on[k]) { notes.push({ start: on[k][0], dur: Math.max(1, tick - on[k][0]), midi: v.getUint8(p), vel: on[k][1] }); delete on[k]; }
+            p += 2;
+          } else if (cmd === 0xb0 || cmd === 0xa0 || cmd === 0xe0) p += 2;
+          else if (cmd === 0xc0 || cmd === 0xd0) p += 1;
+          else break;
+        }
+      }
+      p = end;
+      if (notes.length) tracks.push({ name, notes });
+    }
+    const tps = (division || 480) / 4; // ticks por semicorchea
+    return {
+      bpm,
+      tracks: tracks.map((tr) => ({
+        name: tr.name,
+        notes: tr.notes.map((n) => ({ start: Math.round(n.start / tps), dur: Math.max(1, Math.round(n.dur / tps)), midi: n.midi, vel: n.vel })),
+      })),
+    };
+  }
+
+  // acordes de la progresión actual para N compases (para acompañar un MIDI importado)
+  function chordsFor(bars, prog, rootPc, scale) {
+    const steps = (SCALES[scale] || SCALES.minor).steps;
+    const pg = (Array.isArray(prog) && prog.length === 4) ? prog : [0, 5, 2, 6];
+    const chords = [];
+    for (let bar = 0; bar < bars; bar++) {
+      const chordDeg = pg[bar % pg.length];
+      const barStart = bar * STEPS_PER_BAR;
+      for (const dg of chordDegrees(chordDeg)) {
+        chords.push({ start: barStart, dur: STEPS_PER_BAR, midi: fitRange(midiOfDegree(rootPc, steps, dg) - 12, 36, 59), vel: 70 });
+      }
+      chords.push({ start: barStart, dur: STEPS_PER_BAR, midi: fitRange(midiOfDegree(rootPc, steps, chordDeg) - 24, 24, 47), vel: 80 });
+    }
+    return chords;
+  }
+
+  function snapMidiToScale(midi, rootPc, steps) {
+    let best = midi, bestD = 99;
+    for (let c = -6; c <= 6; c++) {
+      const pc = (((midi + c - rootPc) % 12) + 12) % 12;
+      if (steps.includes(pc) && Math.abs(c) < bestD) { best = midi + c; bestD = Math.abs(c); }
+    }
+    return best;
+  }
+
+  // variación del MIDI importado: encaja a la escala y muta con la semilla (determinista)
+  function varyMidi(notes, opts) {
+    const o = Object.assign({ seed: 1, rootPc: 9, scale: 'minor', fitScale: true, mutate: 0.35, prog: null }, opts);
+    const rnd = mulberry32(o.seed);
+    const steps = (SCALES[o.scale] || SCALES.minor).steps;
+    const pg = (Array.isArray(o.prog) && o.prog.length === 4) ? o.prog : null;
+    return notes.map((n) => {
+      let midi = n.midi;
+      if (o.fitScale) midi = snapMidiToScale(midi, o.rootPc, steps);
+      if (pg) {
+        // encaja a la armonía del compás: nota más cercana al acorde que toca
+        const bar = Math.floor(n.start / STEPS_PER_BAR);
+        const chDegs = chordDegrees(pg[bar % pg.length]);
+        let best = midi, bestD = 99;
+        for (const dg of chDegs) for (const oct of [-12, 0, 12]) {
+          const cm = midiOfDegree(o.rootPc, steps, dg) + oct;
+          const dist = Math.abs(cm - midi);
+          if (dist < bestD) { best = cm; bestD = dist; }
+        }
+        midi = best;
+      }
+      if (rnd() < o.mutate) {
+        midi = snapMidiToScale(midi + pick(rnd, [-2, -1, 1, 2, 12, -12]), o.rootPc, steps);
+      }
+      return { start: n.start, dur: n.dur, midi: clamp(midi, 21, 108), vel: n.vel };
+    });
+  }
+
+  const api = { generate, generateArrangement, generateSection, generateChoir, generateScale, buildDrums, buildMidiFile, parseMidi, chordsFor, varyMidi, SECTION_DEFS, SCALES, STYLES, RHYTHMS, FIGURES, PURE_FIGURES, PROGRESSIONS, NOTE_NAMES, PPQ, STEPS_PER_BAR };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.TranceEngine = api;
 })(typeof self !== 'undefined' ? self : this);
