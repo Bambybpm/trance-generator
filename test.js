@@ -343,6 +343,31 @@ const bufD = E.buildMidiFile({ notes: [], chords: [], drums: sdrop.drums, meta: 
   check('midi-chords: acordes por compás', acordes.length === 8 * 4 && acordes.every((c) => c.dur === E.STEPS_PER_BAR));
 }
 
+// 7m. v28: los controles actúan sobre el MIDI importado
+{
+  const base = E.generate({ rootPc: 9, scale: 'minor', style: 'pluck-melody', bars: 2, seed: 4242, density: 0.7 });
+  // regrid: todas las notas caen en el patrón de corcheas, alturas en orden
+  const re = E.regridMidi(base.notes, 'eighths');
+  check('regrid: corcheas (posiciones pares)', re.every((n) => n.start % 2 === 0));
+  check('regrid: conserva las alturas en orden', JSON.stringify(re.map((n) => n.midi)) === JSON.stringify(base.notes.slice().sort((a, b) => a.start - b.start).map((n) => n.midi)));
+  // densidad sobre notas sintéticas: rellena a 90%, adelgaza a 40%, zona media intacta
+  const sint = [
+    { start: 0, dur: 4, midi: 60, vel: 100 },
+    { start: 2, dur: 1, midi: 62, vel: 60 },
+    { start: 4, dur: 4, midi: 64, vel: 100 },
+    { start: 6, dur: 1, midi: 65, vel: 60 },
+    { start: 8, dur: 4, midi: 67, vel: 100 },
+  ];
+  const den = E.adjustMidiDensity(sint, 0.9, 9, 'minor');
+  check('densidad: rellena a 90% (semicorcheas de paso)', den.length === 8);
+  const thin = E.adjustMidiDensity(sint, 0.4, 9, 'minor');
+  check('densidad: adelgaza a 40% (solo tiempos fuertes)', thin.length === 3 && thin.every((n) => n.start % 4 === 0));
+  check('densidad: zona media intacta', E.adjustMidiDensity(sint, 0.65, 9, 'minor').length === 5);
+  // sostenido: solo alarga
+  const len = E.lengthenMidi(sint);
+  check('lengthen: alarga sin acortar', len.every((n, i) => n.dur >= sint[i].dur) && len[0].dur === 8);
+}
+
 // 8. Guardar ejemplo
 fs.writeFileSync('ejemplo.mid', buf);
 
