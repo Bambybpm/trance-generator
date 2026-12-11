@@ -1224,7 +1224,7 @@
   // ---------- v33: contador de visitas (siempre visible; 1 conteo por sesión; privado = no cuenta pero se ve) ----------
   function setupVisitorCounter() {
     const NAME = 'trance-generator-bambybpm';
-    const BASE = 'https://count.getloli.com/get/@' + NAME;
+    const BASE = 'https://count.getloli.com/get/@' + NAME + '?theme=nixietube-1';
     const API = 'https://count.getloli.com/api/stats/series/' + NAME;
     const chk = $('privateMode');
     const img = $('visitCounter');
@@ -1248,7 +1248,7 @@
         const total = d && typeof d.total === 'number' ? d.total : 0;
         img.style.display = '';
         if (fb) fb.style.display = 'none';
-        img.src = BASE + '?num=' + Math.max(1, total);
+        img.src = BASE + '&num=' + Math.max(1, total);
       }).catch(() => errorContador());
     }
 
@@ -1283,6 +1283,6 @@
   refreshPresetList();
   generate();
   // indicador de versión: si no pone v8, el navegador tiene una copia vieja en caché
-  $('status').textContent = '✓ v33 cargada';
+  $('status').textContent = '✓ v34 cargada';
   setTimeout(() => { if (!$('status').textContent.startsWith('ℹ')) $('status').textContent = ''; }, 3000);
 })();
