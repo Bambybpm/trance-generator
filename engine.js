@@ -1233,7 +1233,7 @@
     // dirección del barrido (sube / baja / sube-baja / baja-sube) y LFO
     const cfg = Object.assign({ fx: 'riser-escala', bars: 4, seed: 1234, rootPc: 9, scale: 'minor', octave: 1, bpm: 138, curve: 'acelerada', rate: '1/16', span: 3, tune: 'auto', octShift: 0, dir: 'auto', lfo: 'no', curveK: null, durramp: 'fija' }, o);
     const fx = FX_TYPES[cfg.fx] ? cfg.fx : 'riser-escala';
-    const bars = clamp(cfg.bars | 0, 1, 64); // v54: hasta 64 compases (16, 32, 54...)
+    const bars = clamp(cfg.bars | 0, 1, 64); // v56: hasta 64 compases (16, 32, 64...)
     const total = bars * STEPS_PER_BAR;
     const scaleDef = SCALES[cfg.scale] || SCALES.minor;
     const steps = scaleDef.steps;
@@ -1280,11 +1280,27 @@
       } else {
         const gapSteps = { '1/8': 2, '1/16': 1, '1/32': 0.5 }[cfg.rate] || 1;
         const slots = Math.max(1, Math.floor(total / gapSteps));
-        const n = Math.min(span * setN, slots);
-        const gap = total / n;
+        const cycleN = span * setN; // notas de un barrido completo de octavas
+        // v56: la cifra marca la densidad REAL (1/16 = 16 notas por compás) y el
+        // barrido de octavas se cicla: más compases = FX más largo, NO más lento.
+        const ideal = total / (cycleN * gapSteps); // ciclos que caben a la cifra pedida
+        let n, gap, cycled;
+        if (ideal <= 1.5) {
+          // pocos pasos para el barrido: una sola subida/bajada completa, a la cifra exacta
+          n = slots;
+          gap = total / n;
+          cycled = false;
+        } else {
+          let cycles = Math.max(1, Math.round(ideal));
+          while (cycles > 1 && total / (cycles * cycleN) < gapSteps * 0.99) cycles--;
+          n = cycles * cycleN; // ciclos exactos: el FX termina en el pico del barrido
+          gap = total / n;
+          cycled = true;
+        }
         for (let i = 0; i < n; i++) {
-          const t = n > 1 ? i / (n - 1) : 1;
-          const idx = Math.round(dirShape(effDir, t) * (span * setN - 1));
+          const t = n > 1 ? i / (n - 1) : 1; // posición global: crescendo y rampa de duración
+          const cp = cycled ? (i % cycleN) / (cycleN - 1) : t; // posición dentro del ciclo
+          const idx = Math.round(dirShape(effDir, cp) * (span * setN - 1));
           const midi = wantChromatic
             ? clamp(center - span * 6 + idx, 21, 108)
             : clamp(midiOfDegree(cfg.rootPc % 12, steps, idx) + octUp, 21, 108);

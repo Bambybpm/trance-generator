@@ -152,6 +152,12 @@ En **v50** (sección de FX): nuevo panel **FX** para generar efectos de transici
 - **Duración de 1 a 8 compases** y BPM de la app. La semilla del panel de Carácter hace que cada FX sea ligeramente distinto y determinista.
 - **Escucha en el navegador** (incluido el barrido de pitch bend) y descarga de un .mid de 1 pista con nombre "FX: ...".
 
+En **v56** (risers a tempo constante):
+
+- **Más compases ya no ralentizan el riser**: la cifra (1/8, 1/16, 1/32) marca ahora la densidad real de notas y el barrido de octavas **se cicla** — un riser de 16 compases a 1/16 tiene 16 notas por compás subiendo la escala una y otra vez, y termina en el pico del barrido. Antes el mismo número de notas se estiraba a lo largo de todos los compases y sonaba cada vez más lento.
+- **La cifra hace lo que dice**: 1/32 tiene el doble de notas que 1/16 en cualquier duración (antes apenas afectaba a los risers).
+- Los FX cortos (1 compás) siguen haciendo una sola subida completa, a la cifra exacta.
+
 En **v55** (transporte pro y curva que se oye):
 
 - **Loop del FX**: nuevo checkbox que repite la escucha del efecto en bucle, como el Loop de la melodía — y como los cambios de controles relanzan el FX al instante, ya oyes la curva, la cifra o la duración mientras los ajustas.
