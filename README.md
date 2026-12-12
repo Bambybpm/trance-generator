@@ -152,6 +152,15 @@ En **v50** (sección de FX): nuevo panel **FX** para generar efectos de transici
 - **Duración de 1 a 8 compases** y BPM de la app. La semilla del panel de Carácter hace que cada FX sea ligeramente distinto y determinista.
 - **Escucha en el navegador** (incluido el barrido de pitch bend) y descarga de un .mid de 1 pista con nombre "FX: ...".
 
+En **v55** (transporte pro y curva que se oye):
+
+- **Loop del FX**: nuevo checkbox que repite la escucha del efecto en bucle, como el Loop de la melodía — y como los cambios de controles relanzan el FX al instante, ya oyes la curva, la cifra o la duración mientras los ajustas.
+- **Respuesta en vivo de la curva**: si el FX está sonando, mover el knob de curva (o cualquier control) relanza la escucha con el nuevo ajuste. Además el volumen de la escucha sigue ahora una curva perceptual, así la diferencia entre curva 0% y 100% se nota de verdad.
+- **Reset FX**: botón que devuelve todos los controles del panel FX a fábrica (riser de escala, 4 compases, 1/16, curva 70%, sin LFO). El Reset general de la app también lo ejecuta.
+- **Compases del FX corregidos a 64** (eran 16/32/54; ahora 16/32/**64**, el máximo del motor).
+- **Botón de transporte redondo para la melodía**: mismo diseño que el del FX, solo icono (▶ / ■), sin el texto "Reproducir/Parar".
+- Eliminado el texto de ayuda junto a Exportar; el hueco a la izquierda del panel FX queda reservado para un futuro módulo.
+
 En **v54** (FX más largo, más expresivo y panel compacto):
 
 - **Compases del FX hasta 54**: el desplegable de duración añade **16, 32 y 54 compases**, para risers de intros largas y breakdowns de cine (el motor acepta hasta 64).

@@ -1,19 +1,19 @@
-// v54: compases FX hasta 64 (16/32/54), rampa de duracion de notas (durramp),
+// v54: compases FX hasta 64 (16/32/64), rampa de duracion de notas (durramp),
 // curva en stutter y sirena, y regresion de rango MIDI con durramp activo.
 const assert = require('assert');
 const E = require('./engine.js');
 
 // --- 1. compases largos: 16, 32 y 54 ---
-for (const bars of [16, 32, 54]) {
+for (const bars of [16, 32, 64]) {
   const r = E.buildFx({ fx: 'riser-escala', bars, seed: 42, rootPc: 9, scale: 'menor-natural', octave: 5, bpm: 138, curve: 'acelerada', rate: '1/16', span: 3, tune: 'escala', octShift: 0, dir: 'subida', lfo: 'no' });
   assert.strictEqual(r.meta.totalSteps, bars * 16, 'totalSteps ' + bars);
   const last = r.notes[r.notes.length - 1];
   assert(last.start + last.dur <= bars * 16 + 0.001, 'riser ' + bars + ' cubre toda la duracion (' + (last.start + last.dur) + ' <= ' + bars * 16 + ')');
   assert(Math.abs(last.start + last.dur - bars * 16) < bars * 16 * 0.1, 'riser ' + bars + ' llega hasta el final');
 }
-const m54 = E.buildFxMidiFile(E.buildFx({ fx: 'riser-escala', bars: 54, seed: 7, rootPc: 9, scale: 'menor-natural', octave: 5, bpm: 138, curve: 'acelerada', rate: '1/16', span: 3, tune: 'escala', octShift: 0, dir: 'subida', lfo: 'no', durramp: 'fija' }));
+const m54 = E.buildFxMidiFile(E.buildFx({ fx: 'riser-escala', bars: 64, seed: 7, rootPc: 9, scale: 'menor-natural', octave: 5, bpm: 138, curve: 'acelerada', rate: '1/16', span: 3, tune: 'escala', octShift: 0, dir: 'subida', lfo: 'no', durramp: 'fija' }));
 assert(m54.length > 100, 'MIDI 54 compases exportable');
-console.log('1. compases 16/32/54 OK (54 compases -> ' + m54.length + ' bytes de MIDI)');
+console.log('1. compases 16/32/64 OK (64 compases -> ' + m54.length + ' bytes de MIDI)');
 
 // --- 2. durramp en riser ---
 const base = { fx: 'riser-escala', bars: 4, seed: 99, rootPc: 9, scale: 'menor-natural', octave: 5, bpm: 138, curve: 'acelerada', rate: '1/16', span: 2, tune: 'escala', octShift: 0, dir: 'subida', lfo: 'no' };

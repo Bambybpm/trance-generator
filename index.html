@@ -7,7 +7,7 @@
 <script>
   // Si publico una versión nueva, fuerza una recarga limpia una sola vez
   (function () {
-    var APP_VERSION = 54;
+    var APP_VERSION = 55;
     try {
       if (localStorage.getItem('tg-version') !== String(APP_VERSION)) {
         localStorage.setItem('tg-version', String(APP_VERSION));
@@ -160,15 +160,16 @@
   }
 
   /* Botón grande de reproducción (píldora roja) */
+  /* v55: botón de transporte redondo (solo icono), como el del FX */
   .hw-play-btn {
     background: radial-gradient(circle at 38% 30%, #ff6b6b 0%, #dc2626 48%, #8f1414 100%);
-    border: none; color: #fff; border-radius: 9999px; padding: 0 18px; height: 44px;
-    display: inline-flex; align-items: center; gap: 9px; font-family: 'Roboto Condensed', sans-serif;
-    font-size: 14px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; cursor: pointer;
+    border: none; color: #fff; border-radius: 9999px; padding: 0; width: 44px; height: 44px; flex: 0 0 44px;
+    display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
     box-shadow: inset 0 2px 3px rgba(255, 255, 255, 0.45), inset 0 -3px 6px rgba(0, 0, 0, 0.65),
       0 0 0 4px #090d16, 0 0 0 5px #26334d, 0 6px 14px rgba(0, 0, 0, 0.8);
     transition: 80ms ease-out;
   }
+  .hw-play-btn .play-icon { font-size: 17px; }
   .hw-play-btn:hover { filter: brightness(1.08); }
   .hw-play-btn:active { transform: translateY(1px) scale(0.98); }
   .hw-play-btn.is-playing, #play.active {
@@ -176,6 +177,7 @@
       0 0 0 4px #090d16, 0 0 0 5px #ef4444, 0 0 24px rgba(255, 59, 59, 0.65), 0 6px 14px rgba(0, 0, 0, 0.8);
   }
   .play-icon { font-size: 16px; line-height: 1; }
+  /* v55: el espacio a la izquierda del panel FX queda reservado para un futuro módulo */
 
   /* Controles y etiquetas */
   label { display: block; font-family: 'Roboto Condensed', sans-serif; font-size: 10px; letter-spacing: 0.9px; text-transform: uppercase; color: var(--dim); margin-bottom: 3px; }
@@ -565,9 +567,7 @@
           <div class="hint">Clic crea nota · arrastrar mueve · borde derecho alarga · clic derecho / Ctrl+clic borra · Ctrl+Z deshace</div>
         </div>
         <div class="hw-subwell transport">
-          <button id="play" class="hw-play-btn" aria-label="Reproducir">
-            <span class="play-icon" aria-hidden="true">▶</span><span class="play-label">Reproducir</span>
-          </button>
+          <button id="play" class="hw-play-btn" aria-label="Reproducir" title="Reproducir"><span id="playIcon" aria-hidden="true">▶</span></button>
           <label class="check"><input type="checkbox" id="drumPlayback" checked> Batería en la escucha</label>
           <label class="check"><input type="checkbox" id="loop"> Loop</label>
           <div class="actions-inline">
@@ -593,7 +593,6 @@
                 </div>
               </div>
             </details>
-            <span class="hint">El .mid se arrastra directo a Logic Pro, Ableton, FL Studio…</span>
           </div>
         </div>
       </section>
@@ -633,10 +632,12 @@
             <option value="8">8 compases</option>
             <option value="16">16 compases</option>
             <option value="32">32 compases</option>
-            <option value="54">54 compases</option>
+            <option value="64">64 compases</option>
           </select>
           <button id="fxPlay" class="fx-play-btn" aria-label="Escuchar el FX" title="Escuchar el FX"><span id="fxPlayIcon" aria-hidden="true">▶</span></button>
           <button id="fxDownload">Descargar MIDI</button>
+          <label class="check" data-help="LOOP DEL FX: repite la escucha del efecto en bucle, como el Loop de la melodía — así oyes al instante los cambios de curva, cifra o duración mientras ajustas"><input type="checkbox" id="fxLoop" checked> Loop</label>
+          <button id="fxReset" title="Restablecer todos los controles del FX">Reset FX</button>
         </div>
         <div class="midirow" id="fxConfigRow">
           <label class="check" data-help="PRESETS FX: 20 combos afinados listos (risers, downlifter, redobles, sub drop, impacto, gate psytrance...). Al elegir uno se configuran todos los controles del panel">Preset
@@ -726,7 +727,7 @@
   <footer>
     <span id="counterWrap"><img id="visitCounter" alt="visitas"></span>
     <label class="check" style="margin:0 8px"><input type="checkbox" id="privateMode"> modo privado</label>
-    · <span id="version">v54</span>
+    · <span id="version">v55</span>
   </footer>
 
 </div>
@@ -739,7 +740,7 @@
   <span id="status"></span>
 </div>
 
-<script src="engine.js?v=54"></script>
-<script src="app.js?v=54"></script>
+<script src="engine.js?v=55"></script>
+<script src="app.js?v=55"></script>
 </body>
 </html>
