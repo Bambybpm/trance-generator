@@ -112,7 +112,7 @@ Layout en dos columnas para aprovechar la pantalla en horizontal (menos scroll v
 ### Densidad en todos los estilos (v30)
 El knob de **densidad** ahora controla el relleno en los 11 estilos: en *Uplifting arpegio*, *Psytrance*, *Trance gate* y *Ácido (303)* se caen las notas débiles (semicorcheas y contratiempos) cuando lo bajas, y los tiempos fuertes nunca desaparecen. La cantadita mantiene su frase clásica bajo el 75% y se rellena por encima.
 
-### Interfaz hardware "TranceGen MK-II" (v40 · compactada en v41 · piano roll y presets pulidos en v42 · menús en v43 · pulido visual en v44 · detalles Stitch en v45 · musicalidad en v46)
+### Interfaz hardware "TranceGen MK-II" (v40 · compactada en v41 · piano roll y presets pulidos en v42 · menús en v43 · pulido visual en v44 · detalles Stitch en v45 · musicalidad en v46 · ritmo y canción afinados en v47)
 Rediseño visual completo con estética de hardware físico, generado con Google Stitch e integrado sin tocar el motor: chasis oscuro con texturas y tornillos, paneles en rack de dos columnas, botones táctiles 3D, LEDs cian/verde, botón de reproducción rojo tipo píldora y **pantalla LCD fija inferior** que mantiene la ayuda contextual (y los mensajes de estado, como "✓ v41 cargada"). El resumen de la melodía (compases, notas, BPM, id) vive en la ventanilla **PARCHE** de la cabecera. Todos los controles y funciones se conservan con sus mismos identificadores; el botón Reproducir cambia a icono ■/▶ sin recargar la página.
 
 En **v41** se compacta todo para caber en una sola pantalla sin scroll vertical: knobs rediseñados al estilo Stitch (bisel + tapa con brillo + pilón de lectura), presets como tarjetas compactas en 3 columnas, progresión en una fila de 4 grados y "MIDI externo" como franja horizontal bajo el Estudio.
@@ -131,6 +131,13 @@ En **v46** (musicalidad, mejoras del motor):
 - **El motivo evoluciona de verdad**: la frase Avar muta entre 1 y 3 notas débiles (a veces con destello de octava) y la cadencia de cierre tiene dos formas posibles.
 - **Contorno reconocible siempre**: corregido el voice leading — el compás 2 y los segmentos transportados mueven el motivo entero por octavas (antes se plegaba nota a nota y volteaba la dirección de las melodías).
 - **4 variaciones de verdad**: el botón de variaciones ahora exporta la melodía actual y 3 transformaciones suyas — **espejo** (contorno invertido), **contratiempo** (entra 2 pasos tarde) y **arco** (la segunda mitad sube una octava). Mismo motivo, mismo groove de acordes, distinto aire.
+
+En **v47** (ritmo y canción afinados):
+
+- **Ritmo Auto determinista**: los huecos del ritmo automático ya no caen al azar en cada nota — se eligen posiciones fijas por frase y el mismo groove se repite en todos los compases (la densidad decide cuántos huecos hay). Nada de efecto morse.
+- **Canción completa de verdad**: la estructura de 40 compases se construye ahora sobre una base de 32 compases, así que Intro, Build, Drop, Break y Drop 2 presentan **material distinto** en cada sección (antes el Drop repetía la Intro y parecía que la canción se acortaba).
+- **Batería siempre en la escucha**: la batería suena siempre al reproducir; la casilla (renombrada a **"Batería en la escucha"**) decide solo si se incluye al exportar el MIDI.
+- **Anillo de foco solo con teclado**: el marco del LED rojo de las casillas ya solo aparece al navegar con el teclado, no al hacer clic.
 
 ## Plugin para Logic Pro (Scripter)
 

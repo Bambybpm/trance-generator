@@ -7,7 +7,7 @@
 <script>
   // Si publico una versión nueva, fuerza una recarga limpia una sola vez
   (function () {
-    var APP_VERSION = 46;
+    var APP_VERSION = 47;
     try {
       if (localStorage.getItem('tg-version') !== String(APP_VERSION)) {
         localStorage.setItem('tg-version', String(APP_VERSION));
@@ -185,7 +185,8 @@
   .check:has(input:checked)::before {
     background: #ff3b3b; box-shadow: 0 0 8px #ff3b3b, inset 0 1px 1px rgba(255, 255, 255, 0.7);
   }
-  .check:focus-within { outline: 1px solid var(--primary-dim); outline-offset: 2px; }
+  .check:has(input:focus-visible) { outline: 1px solid var(--primary-dim); outline-offset: 2px; }
+  .check:focus:not(:has(input:focus-visible)) { outline: none; }
 
   /* Cabecera nameplate */
   .nameplate { display: flex; align-items: center; gap: 12px; padding: 7px 14px; }
@@ -536,7 +537,7 @@
           <button id="play" class="hw-play-btn" aria-label="Reproducir">
             <span class="play-icon" aria-hidden="true">▶</span><span class="play-label">Reproducir</span>
           </button>
-          <label class="check"><input type="checkbox" id="drumPlayback" checked> Bombo en la escucha</label>
+          <label class="check"><input type="checkbox" id="drumPlayback" checked> Batería en la escucha</label>
           <label class="check"><input type="checkbox" id="loop"> Loop</label>
         </div>
       </section>
@@ -587,7 +588,7 @@
   <footer>
     <span id="counterWrap"><img id="visitCounter" alt="visitas"></span>
     <label class="check" style="margin:0 8px"><input type="checkbox" id="privateMode"> modo privado</label>
-    · <span id="version">v46</span>
+    · <span id="version">v47</span>
   </footer>
 
 </div>
@@ -600,7 +601,7 @@
   <span id="status"></span>
 </div>
 
-<script src="engine.js?v=46"></script>
-<script src="app.js?v=46"></script>
+<script src="engine.js?v=47"></script>
+<script src="app.js?v=47"></script>
 </body>
 </html>

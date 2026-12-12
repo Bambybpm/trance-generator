@@ -85,6 +85,7 @@
   }
 
   function pick(rnd, arr) { return arr[Math.floor(rnd() * arr.length)]; }
+  function shuffle(arr, rnd) { for (let i = arr.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); const t = arr[i]; arr[i] = arr[j]; arr[j] = t; } return arr; }
   function clamp(n, lo, hi) { return Math.max(lo, Math.min(hi, n)); }
 
   function midiOfDegree(rootPc, scaleSteps, degree) {
@@ -211,29 +212,46 @@
       // ácido: semicorcheas constantes; la semilla coloca los acentos (estilo 303)
       const accents = [];
       for (let s = 0; s < 16; s++) accents.push(s % 8 === 0 || rnd() < 0.22);
+      // v47: en Auto las semicorcheas débiles que callan se deciden por POSICIÓN (una vez
+      // por frase), no al azar en cada nota — así el groove se repite en vez de sonar random
+      const weakAcid = [];
+      for (let s = 0; s < 16; s++) if (s % 4 !== 0 && !accents[s]) weakAcid.push(s);
+      shuffle(weakAcid, rnd);
+      const dropAcid = new Set(weakAcid.slice(0, Math.round(weakAcid.length * (1 - density))));
       for (let s = 0; s < STEPS_PER_PHRASE; s++) {
         const acc = accents[s % 16];
-        // v30: la densidad ahora controla cuántas semicorcheas débiles suenan
-        if (s % 4 !== 0 && !acc && rnd() > density) continue;
+        if (s % 4 !== 0 && !acc && dropAcid.has(s % 16)) continue;
         onsets.push({ step: s, len: 2, vel: acc ? 1.0 : (s % 4 === 0 ? 0.85 : 0.7) });
       }
     } else if (style === 'uplifting-arp') {
+      // v47: densidad activa por POSICIONES fijas (el mismo hueco en los 2 compases),
+      // antes cada semicorchea débil caía al azar y el groove no se reconocía
+      const weakU = [1, 2, 3, 5, 6, 7, 9, 10, 11, 13, 14, 15];
+      shuffle(weakU, rnd);
+      const keepU = Math.min(1, density + 0.25);
+      const dropU = new Set(weakU.slice(0, Math.round(weakU.length * (1 - keepU))));
       for (let s = 0; s < STEPS_PER_PHRASE; s++) {
-        // v30: densidad activa — los tiempos fuertes siempre suenan, las semicorcheas
-        // débiles se van cayendo cuando bajas la densidad
-        if (s % 4 !== 0 && rnd() > density + 0.25) continue;
+        if (s % 4 !== 0 && dropU.has(s % 16)) continue;
         onsets.push({ step: s, len: 1, vel: s % 4 === 0 ? 1.0 : 0.72 });
       }
     } else if (style === 'psytrance') {
+      // v47: dropout por posiciones fijas (como uplifting-arp) para que el patrón se repita
+      const weakP = [1, 2, 3, 5, 6, 7, 9, 10, 11, 13, 14, 15];
+      shuffle(weakP, rnd);
+      const keepP = Math.min(1, density + 0.25);
+      const dropP = new Set(weakP.slice(0, Math.round(weakP.length * (1 - keepP))));
       for (let s = 0; s < STEPS_PER_PHRASE; s++) {
-        // v30: densidad activa — tiempos fuertes siempre, off-beats se van cayendo
-        if (s % 4 !== 0 && rnd() > density + 0.25) continue;
+        if (s % 4 !== 0 && dropP.has(s % 16)) continue;
         onsets.push({ step: s, len: 1, vel: s % 2 === 1 ? 0.95 : 0.7 });
       }
     } else if (style === 'scale-run' || style === 'scale-arp') {
+      // v47: semicorcheas sueltas por posiciones fijas (antes: azar por nota)
+      const weakS = [1, 3, 5, 7, 9, 11, 13, 15];
+      shuffle(weakS, rnd);
+      const keepS = Math.min(1, density + 0.45);
+      const dropS = new Set(weakS.slice(0, Math.round(weakS.length * (1 - keepS))));
       for (let s = 0; s < STEPS_PER_PHRASE; s++) {
-        // los tiempos fuertes siempre suenan; con poca densidad caen algunas semicorcheas sueltas
-        if (s % 4 !== 0 && s % 2 === 1 && rnd() > density + 0.45) continue;
+        if (s % 4 !== 0 && s % 2 === 1 && dropS.has(s % 16)) continue;
         onsets.push({ step: s, len: 1, vel: s % 8 === 0 ? 1.0 : (s % 4 === 0 ? 0.85 : 0.7) });
       }
     } else if (style === 'gate') {
@@ -242,11 +260,16 @@
       const base = variantIdx % 2 === 0
         ? [2, 3, 6, 7, 10, 11, 14, 15]
         : [0, 1, 4, 5, 8, 9, 12, 13, 14, 15];
+      // v47: los pares débiles que callan se eligen por posición (misma caída en ambos compases)
+      const weakG = [];
+      for (let bar = 0; bar < 2; bar++) for (const s of base) if (s % 4 !== 0) weakG.push(bar * 16 + s);
+      shuffle(weakG, rnd);
+      const keepG = Math.min(1, density + 0.35);
+      const dropG = new Set(weakG.slice(0, Math.round(weakG.length * (1 - keepG))));
       for (let bar = 0; bar < 2; bar++) {
         for (const s of base) {
           const step = bar * 16 + s;
-          // v30: densidad activa — los pares fuertes aguantan, los débiles dependen de ella
-          if (s % 4 !== 0 && rnd() > density + 0.35) continue;
+          if (s % 4 !== 0 && dropG.has(step)) continue;
           onsets.push({ step, len: 2, vel: s % 4 === 0 ? 0.95 : 0.78 });
         }
       }
@@ -804,7 +827,10 @@
       prog = pick(rnd, PROGRESSIONS.filter((p) => p.degs).map((p) => p.degs)).slice();
     }
 
-    const base = generate(Object.assign({}, o, { progression: prog, bars: 16 }));
+    // v47: la base son ahora 32 compases (2 ciclos completos A-Avar-B-ares con evolución)
+    // para que las secciones presenten material DISTINTO (antes Drop = Intro = Drop 2
+    // y la canción parecía más corta de lo que es)
+    const base = generate(Object.assign({}, o, { progression: prog, bars: 32 }));
     const baseNotes = base.notes.filter((n) => n.vel !== 108); // sin nota de cierre
     const baseEnd = 16 * STEPS_PER_BAR;
 
@@ -812,12 +838,12 @@
     const strongOnly = (n) => (n.start % 4) === 0;
     const longNotes = (n) => n.dur >= 4;
     const sections = [
-      { name: 'Intro', from: 0, bars: 8, oct: -12, filter: strongOnly, velMul: 0.75 },
-      { name: 'Build', from: 8, bars: 4, oct: 12, velRamp: [0.8, 1.1] },
-      { name: 'Drop', from: 0, bars: 8, oct: 0, velAdd: 6 },
-      { name: 'Break', from: 8, bars: 8, oct: -12, filter: longNotes, velMul: 0.8 },
-      { name: 'Build 2', from: 8, bars: 4, oct: 12, velRamp: [0.85, 1.15] },
-      { name: 'Drop 2', from: 0, bars: 8, oct: 0, velAdd: 10, doubleOct: true },
+      { name: 'Intro', from: 0, bars: 8, oct: -12, filter: strongOnly, velMul: 0.75 },   // base 0-7
+      { name: 'Build', from: 16, bars: 4, oct: 12, velRamp: [0.8, 1.1] },                 // base 16-19
+      { name: 'Drop', from: 8, bars: 8, oct: 0, velAdd: 6 },                              // base 8-15
+      { name: 'Break', from: 24, bars: 8, oct: -12, filter: longNotes, velMul: 0.8 },     // base 24-31
+      { name: 'Build 2', from: 16, bars: 4, oct: 12, velRamp: [0.85, 1.15] },             // base 16-19 (el build sí repite)
+      { name: 'Drop 2', from: 0, bars: 8, oct: 0, velAdd: 10, doubleOct: true },          // base 0-7 + octava (clímax)
     ];
 
     const notes = [];
