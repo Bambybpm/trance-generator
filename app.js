@@ -993,19 +993,15 @@
   function exportVariations() {
     if (!song) return;
     const o = opts();
-    const variations = [
-      { name: 'original', mod: {} },
-      { name: 'aguda', mod: { octave: Math.max(-1, Math.min(1, o.octave + 1)) } },
-      { name: 'suave', mod: { density: Math.max(0.2, o.density - 0.25) } },
-      { name: 'gate', mod: { style: 'gate' } },
-    ];
-    variations.forEach((v, i) => {
+    // v46: variaciones REALES de la melodía actual (transformaciones), no regeneraciones
+    const variants = [{ name: 'original', song }].concat(
+      E.variations(song, { rootPc: o.rootPc, scale: o.scale, octave: o.octave })
+    );
+    variants.forEach((v, i) => {
       setTimeout(() => {
-        const vo = Object.assign({}, o, v.mod);
-        const vs = vo.bars === 40 ? E.generateArrangement(vo) : E.generate(vo);
-        downloadMidi(vs, '-' + v.name);
-        if (i === variations.length - 1) {
-          $('status').textContent = '✓ 4 variaciones exportadas (si Chrome pide permiso, acepta "permitir varias descargas")';
+        downloadMidi(v.song, '-' + v.name);
+        if (i === variants.length - 1) {
+          $('status').textContent = '✓ 4 variaciones exportadas: original, espejo, contratiempo y arco (si Chrome pide permiso, acepta "permitir varias descargas")';
           setTimeout(() => $('status').textContent = '', 5000);
         }
       }, i * 400);
@@ -1290,7 +1286,7 @@
     '#export': ['MIDI completo', 'Descarga el .mid con lead + acordes + bajo (y batería si la activaste). Arrástralo directo a Logic Pro.'],
     '#exportLead': ['Solo lead', 'Descarga un .mid únicamente con la melodía, sin acordes ni bajo.'],
     '#exportChords': ['Solo acordes', 'Descarga un .mid con los pads y el bajo, sin lead.'],
-    '#exportVariations': ['4 variaciones', 'Descarga 4 MIDIs con variaciones de la melodía actual: misma base, toques distintos.'],
+    '#exportVariations': ['4 variaciones', 'Descarga 4 MIDIs: la melodía tal cual y 3 transformaciones suyas (espejo: contorno invertido; contratiempo: entra 2 pasos tarde; arco: la segunda mitad sube una octava). Mismo motivo, distinto aire.'],
     '#exportDrums': ['Solo batería', 'Descarga un .mid con la batería generada para mezclarla aparte en tu DAW.'],
     '#exportWav': ['Coros WAV', 'Renderiza el coro SATB a audio WAV para arrastrarlo a Logic como sample.'],
     '#exportBatch': ['Lote', 'Descarga de golpe varios MIDIs distintos con la configuración actual: perfecto para tener material donde elegir.'],
@@ -1416,6 +1412,6 @@
   refreshPresetList();
   generate();
   // indicador de versión: si no pone v8, el navegador tiene una copia vieja en caché
-  $('status').textContent = '✓ v45 cargada';
+  $('status').textContent = '✓ v46 cargada';
   setTimeout(() => { if (!$('status').textContent.startsWith('ℹ')) $('status').textContent = ''; }, 3000);
 })();
