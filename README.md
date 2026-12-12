@@ -152,6 +152,14 @@ En **v50** (sección de FX): nuevo panel **FX** para generar efectos de transici
 - **Duración de 1 a 8 compases** y BPM de la app. La semilla del panel de Carácter hace que cada FX sea ligeramente distinto y determinista.
 - **Escucha en el navegador** (incluido el barrido de pitch bend) y descarga de un .mid de 1 pista con nombre "FX: ...".
 
+En **v52** (el FX se dirige, se modula y se ve sonar), completando el panel FX:
+
+- **Dirección del barrido**: Sube (riser clásico), Baja (downlifter), **Sube y baja** y **Baja y sube** — las cuatro formas en los risers de escala, cromático, continuo (bend) y glide.
+- **Knob de curva**: sustituye al select; de 0% (se dispara pronto) a 100% (aguanta callado y explota al final), con doble clic para volver al 70%.
+- **LFO**: triangular (swell rítmico) o cuadrada (gate con cortes, muy psytrance) a 1/8 o 1/16; en el glide con pitch bend se oye como vibrato.
+- **Cifra del redoble arreglada**: ahora responde a 1/8, 1/16 y 1/32 (antes ignoraba la cifra).
+- **Cabezal rojo en movimiento** sobre la vista del FX mientras escuchas.
+
 En **v51** (el FX se ve y se configura a fondo), completando el panel de la v50 con el diseño de Stitch:
 
 - **Configuración completa del FX**: segunda fila de controles con **Curva** (suave / lineal / acelerada), **Cifra** (1/8, 1/16, 1/32 o Glide con pitch bend), **Octavas** del barrido (1 a 4), **Afinación** (escala de la app o **cromático**, pensado para samples y voces al estilo Anyma) y **Registro** (-1 / 0 / +1, para colocar un riser sobre una voz sin taparla).
