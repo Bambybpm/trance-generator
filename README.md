@@ -152,6 +152,12 @@ En **v50** (sección de FX): nuevo panel **FX** para generar efectos de transici
 - **Duración de 1 a 8 compases** y BPM de la app. La semilla del panel de Carácter hace que cada FX sea ligeramente distinto y determinista.
 - **Escucha en el navegador** (incluido el barrido de pitch bend) y descarga de un .mid de 1 pista con nombre "FX: ...".
 
+En **v51** (el FX se ve y se configura a fondo), completando el panel de la v50 con el diseño de Stitch:
+
+- **Configuración completa del FX**: segunda fila de controles con **Curva** (suave / lineal / acelerada), **Cifra** (1/8, 1/16, 1/32 o Glide con pitch bend), **Octavas** del barrido (1 a 4), **Afinación** (escala de la app o **cromático**, pensado para samples y voces al estilo Anyma) y **Registro** (-1 / 0 / +1, para colocar un riser sobre una voz sin taparla).
+- **Vista del FX**: un mini piano roll dentro del propio panel muestra en tiempo real las notas del efecto (cian), el barrido de pitch bend (rojo) y la caja (gris); se redibuja al cambiar cualquier control.
+- **Ayuda integrada**: cada control nuevo tiene su explicación en la pantalla LCD al pasar el cursor.
+
 En **v49** (ritmo Auto denso y frases cohesionadas), respondiendo a tu feedback (ritmo Auto ralo e igual entre semillas, aperturas siempre iguales, notas dispersas):
 
 - **Ritmo Auto denso y variado**: en modo Auto los estilos rellenan casi todo el compás (se mantienen muchas más semicorcheas, como en las referencias arpegiadas) y un *wobble* de densidad ligado a la semilla hace que cada generación tenga un groove DISTINTO, no el mismo recortado.

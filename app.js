@@ -1010,7 +1010,7 @@
     });
   }
 
-  // ---------- FX (v50): risers y efectos de transición ----------
+  // ---------- FX (v51): risers y efectos de transición ----------
   let fxCur = null;
   let fxAudio = null;
   let fxPlaying = false;
@@ -1024,8 +1024,60 @@
       scale: o.scale,
       octave: o.octave,
       bpm: o.bpm,
+      curve: $('fxCurve') ? $('fxCurve').value : 'acelerada',
+      rate: $('fxRate') ? $('fxRate').value : '1/16',
+      span: $('fxSpan') ? +$('fxSpan').value : 3,
+      tune: $('fxTune') ? $('fxTune').value : 'auto',
+      octShift: $('fxOct') ? +$('fxOct').value : 0,
     });
+    drawFxRoll();
     return fxCur;
+  }
+  // v51: mini piano roll del FX dentro de su panel (notas cian, bend rojo, caja gris)
+  function drawFxRoll() {
+    const cv = $('fxRoll');
+    if (!cv || !fxCur) return;
+    const c = cv.getContext('2d');
+    if (!c) return;
+    const W = cv.width, H = cv.height;
+    c.clearRect(0, 0, W, H);
+    c.fillStyle = '#070b14';
+    c.fillRect(0, 0, W, H);
+    const total = fxCur.meta.totalSteps;
+    const xOf = (st) => (st / total) * (W - 8) + 4;
+    c.strokeStyle = '#26334d';
+    for (let b = 0; b <= fxCur.meta.bars; b++) {
+      const x = xOf(b * 16);
+      c.beginPath();
+      c.moveTo(x, 0);
+      c.lineTo(x, H);
+      c.stroke();
+    }
+    if (!fxCur.notes.length) return;
+    const ms = fxCur.notes.map((n) => n.midi);
+    const lo = Math.min.apply(null, ms) - 2;
+    const hi = Math.max.apply(null, ms) + 2;
+    const yOf = (m) => H - 6 - ((m - lo) / Math.max(1, hi - lo)) * (H - 12);
+    if (fxCur.bends && fxCur.bends.length) {
+      c.strokeStyle = '#ff3b3b';
+      c.lineWidth = 1.5;
+      c.beginPath();
+      fxCur.bends.forEach((b, i) => {
+        const x = xOf(b.start);
+        const y = 4 + (1 - (b.value + 8192) / 16383) * (H - 8);
+        if (i === 0) c.moveTo(x, y); else c.lineTo(x, y);
+      });
+      c.stroke();
+      c.lineWidth = 1;
+    }
+    fxCur.notes.forEach((n) => {
+      const x = xOf(n.start);
+      const w = Math.max(2, xOf(n.start + n.dur) - x - 1);
+      const y = yOf(n.midi);
+      const h = Math.max(3, (H - 12) / Math.max(1, hi - lo) - 2);
+      c.fillStyle = n.midi === 38 ? '#94a3b8' : '#00d4ff';
+      c.fillRect(x, y - h / 2, w, h);
+    });
   }
   function setFxPlayBtn(on) {
     const b = $('fxPlay');
@@ -1110,6 +1162,9 @@
     setTimeout(() => $('status').textContent = '', 3000);
   });
   $('fxBars').addEventListener('change', () => currentFx());
+  ['fxCurve', 'fxRate', 'fxSpan', 'fxTune', 'fxOct'].forEach((id) => {
+    $(id).addEventListener('change', () => currentFx());
+  });
   $('fxPlay').addEventListener('click', playFx);
   $('fxDownload').addEventListener('click', () => {
     const fx = currentFx();
@@ -1361,6 +1416,12 @@
     '#fxBars': ['Duración del FX', 'De 1 a 8 compases. El clásico del uplifting: riser de 4 u 8 compases que remata justo al empezar el drop.'],
     '#fxPlay': ['Escuchar FX', 'Reproduce el efecto elegido con el BPM actual. Pulsa otra vez para pararlo.'],
     '#fxDownload': ['Descargar MIDI del FX', 'Exporta el efecto como .mid de 1 pista (con pitch bend incluido). Arrástralo a Logic sobre la pista de un synth y suena.'],
+    '#fxCurve': ['Curva del riser', 'Suave crece pronto, lineal es recta y acelerada dispara al final (la típica del drop de uplifting).'],
+    '#fxRate': ['Cifra del riser', 'Densidad de notas: 1/8, 1/16 o 1/32; Glide = una sola nota sostenida cuyo barrido lo hace el pitch bend (la más cinematográfica, estilo Anyma).'],
+    '#fxSpan': ['Octavas del barrido', 'De 1 a 4 octavas que sube (o baja) el riser. 3-4 octavas para un pre-drop épico; 1-2 para transiciones sutiles.'],
+    '#fxTune': ['Afinación del FX', 'Escala usa la tonalidad de la app; Cromático sube por semitonos, pensado para samples y voces (estilo Anyma) donde el tono exacto importa menos que la tensión.'],
+    '#fxOct': ['Registro del FX', 'Baja (-1) o sube (+1) el registro del barrido. +1 en cromático para poner un riser encima de una voz sin taparla.'],
+    '#fxRoll': ['Vista del FX', 'Mini piano roll del efecto: notas en cian, pitch bend en rojo y caja en gris. Se redibuja al cambiar cualquier control.'],
     '#presetMenu': ['Banco de presets', 'Abre el menú con los 12 puntos de partida agrupados en "Clásicos" y "Explorar". Un clic y la melodía se genera con ese combo.'],
     '#zoomMenu': ['Vista: zoom y pantalla completa', 'Amplía o reduce toda la interfaz (se recuerda entre sesiones), vuelve al 100% o ponla a pantalla completa.'],
     '#panelActions': ['Acciones', 'Generar, reproducir con bombo, editar el piano roll y exportar todo a MIDI o WAV.'],
@@ -1534,6 +1595,6 @@
   refreshPresetList();
   generate();
   // indicador de versión: si no pone v8, el navegador tiene una copia vieja en caché
-  $('status').textContent = '✓ v50 cargada';
+  $('status').textContent = '✓ v51 cargada';
   setTimeout(() => { if (!$('status').textContent.startsWith('ℹ')) $('status').textContent = ''; }, 3000);
 })();
