@@ -338,7 +338,7 @@
   function generate(opts) {
     const o = Object.assign({
       rootPc: 9, scale: 'minor', bpm: 138, bars: 8,
-      style: 'pluck-melody', density: 0.7, octave: 0,
+      style: 'pluck-melody', density: 0.7, octave: 1,
       seed: 1, includeChords: true, progressionId: 'auto', progression: null,
       rhythm: 'auto', mode: 'melody', figure: 'updown', sustain: false,
     }, opts);
@@ -360,10 +360,15 @@
       prog = pick(rnd, PROGRESSIONS.filter((p) => p.degs).map((p) => p.degs)).slice();
     }
 
+    // v48: arquetipo de frase — la semilla elige el ADN melódico de la canción
+    // (motivo secuenciado, arco de octava, llamada y respuesta u ostinato hipnótico),
+    // para que cada generación suene a OTRO tema y no al mismo motivo retocado
+    const archetype = pick(rnd, ['secuencia', 'arco-octava', 'llamada-respuesta', 'ostinato']);
+
     const bars = clamp(o.bars | 0, 1, 32);
     const nPhrases = Math.max(1, Math.round((bars * STEPS_PER_BAR) / STEPS_PER_PHRASE));
     const roles = phraseRoles(nPhrases);
-    const low = 12 * (5 + o.octave);
+    const low = 12 * (4 + o.octave); // v48: ventana de 3 octavas (sitio para saltos de octava)
     const high = 12 * (6 + o.octave) + 11;
 
     let notes = [];
@@ -545,28 +550,61 @@
           let mA = buildMotif(chA, startDeg);
           const shA = fitOctaves(mA);
           if (shA) mA = mA.map((d) => d + shA);
-          // compás 2 = EL MISMO motivo transportado al acorde siguiente (secuencia),
-          // con voice leading: se elige la octava que continúa mejor desde el compás 1
           const t = chB[0] - chA[0];
-          let prev = mA[mA.length - 1];
-          // v46: un único desplazamiento de octava para todo el compás 2 — el contorno
-          // del motivo se conserva EXACTO (el plegado nota a nota volteaba intervalos)
-          let shift = 0;
-          let d0 = mA[0] + t;
-          while (d0 + shift - prev > 4) shift -= 7;
-          while (prev - (d0 + shift) > 4) shift += 7;
-          const mB = mA.map((d) => d + t + shift + fitOctaves(mA.map((d2) => d2 + t + shift)));
-          mB[mB.length - 1] = chB[0]; // remate en el acorde
-          if (rnd() < 0.35) { // una nota débil distinta para que respire
-            const weak = [];
-            for (let i = 0; i < mB.length - 1; i++) {
-              if (barOns[i].step % 4 !== 0) weak.push(i);
+          const nB = Math.max(1, rhythm.length - gridBarOns);
+          let mB;
+          if (archetype === 'ostinato') {
+            // v48: ostinato — celda hipnótica de tonos del acorde repetida en los dos
+            // compases (muy trance), con destello de octava al cerrar el compás 2
+            const cell = pick(rnd, [[0, 2, 1, 2], [0, 1, 2, 1], [2, 1, 0, 1], [0, 2, 0, 1]]);
+            mA = Array.from({ length: gridBarOns || mA.length }, (_, i) => chA[cell[i % cell.length]]);
+            // v48 fix: el arranque variado (3ª/5ª) siempre anclado al acorde A
+            mA[0] = (startDeg != null) ? nearestChordDegree(clamp(startDeg, -1, 9), chA) : nearestChordDegree(chA[0], chA);
+            mB = Array.from({ length: nB }, (_, i) => chB[cell[i % cell.length]]);
+            if (rnd() < 0.6) mB[mB.length - 1] = chB[0] + 7; // destello de octava al cerrar
+          } else {
+            // compás 2 = EL MISMO motivo transportado al acorde siguiente (secuencia),
+            // con voice leading: se elige la octava que continúa mejor desde el compás 1
+            let prev = mA[mA.length - 1];
+            // v46: un único desplazamiento de octava para todo el compás 2 — el contorno
+            // del motivo se conserva EXACTO (el plegado nota a nota volteaba intervalos)
+            let shift = 0;
+            let d0 = mA[0] + t;
+            while (d0 + shift - prev > 4) shift -= 7;
+            while (prev - (d0 + shift) > 4) shift += 7;
+            mB = mA.map((d) => d + t + shift + fitOctaves(mA.map((d2) => d2 + t + shift)));
+            mB[mB.length - 1] = chB[0]; // remate en el acorde
+            if (archetype === 'llamada-respuesta') {
+              // v48: el compás 2 RESPONDE una octava arriba (llamada y respuesta clásica)
+              mB = mA.map((d) => d + 7);
+              mB[mB.length - 1] = nearestChordDegree(chB[0] + 7, chB);
+            } else if (archetype === 'arco-octava') {
+              // v48: arco de octava — la segunda mitad del compás 2 salta arriba y remata
+              const half = Math.ceil(mB.length / 2);
+              mB = mB.map((d, i) => (i >= half ? d + 7 : d));
+              mB[mB.length - 1] = nearestChordDegree(chB[0] + 7, chB);
             }
-            if (weak.length) {
-              const i = weak[Math.floor(rnd() * weak.length)];
-              mB[i] = clamp(mB[i] + pick(rnd, [1, -1]), -2, 10);
+            if (archetype === 'llamada-respuesta' || archetype === 'arco-octava') {
+              // v48: la respuesta sigue la progresión — los tiempos fuertes del
+              // compás 2 se re-anclan al acorde B (los tonos del acorde se conservan)
+              const bar2Ons = rhythm.slice(gridBarOns);
+              for (let i = 0; i < mB.length; i++) {
+                if (bar2Ons[i] && bar2Ons[i].step % 4 === 0) mB[i] = nearestChordDegree(mB[i], chB);
+              }
+            }
+            if (rnd() < 0.35) { // una nota débil distinta para que respire
+              const weak = [];
+              for (let i = 0; i < mB.length - 1; i++) {
+                if (barOns[i].step % 4 !== 0) weak.push(i);
+              }
+              if (weak.length) {
+                const i = weak[Math.floor(rnd() * weak.length)];
+                mB[i] = clamp(mB[i] + pick(rnd, [1, -1]), -2, 10);
+              }
             }
           }
+          const shB = fitOctaves(mB); // v48: el compás 2 siempre dentro del registro
+          if (shB) mB = mB.map((d) => d + shB);
           motifDegs = mA.concat(mB);
         }
       }
@@ -628,9 +666,16 @@
         if (strong) vel += 6;
         if (role === 'ares' && on === rhythm[rhythm.length - 1]) vel = 106;
 
+        // v48: gate corto (huella de las melodías de referencia) — semicorcheas y
+        // corcheas duran ~70% y la frase respira; acentos, remate y sustain intactos
+        let gateDur = on.len;
+        if (!o.sustain && o.style !== 'cantadita' && o.style !== 'sustained-lead' && on.len <= 2) {
+          gateDur = on.len === 1 ? 0.7 : 1.4;
+          if (role === 'ares' && on === rhythm[rhythm.length - 1]) gateDur = Math.max(gateDur, 2.5);
+        }
         notes.push({
           start: globalStep,
-          dur: on.len,
+          dur: gateDur,
           midi,
           vel: clamp(vel + Math.round(o.density * 6), 40, 127),
         });
@@ -695,6 +740,7 @@
         progressionDegs: prog,
         rhythm: o.rhythm,
         form: roles.join(' – '),
+        archetype,
         bars,
         style: o.style,
         leadSlide: !!o.leadSlide,
@@ -709,13 +755,13 @@
   // ---- Modo escala: la escala pura, nota por nota / arpegio / variaciones ----
   function generateScale(opts) {
     const o = Object.assign({
-      rootPc: 9, scale: 'minor', bpm: 138, bars: 8, octave: 0,
+      rootPc: 9, scale: 'minor', bpm: 138, bars: 8, octave: 1,
       seed: 1, includeChords: true, figure: 'updown', rhythm: 'auto',
     }, opts);
     const scale = SCALES[o.scale] || SCALES.minor;
     const steps = scale.steps;
     const bars = clamp(o.bars | 0, 1, 32);
-    const low = 12 * (5 + o.octave);
+    const low = 12 * (4 + o.octave); // v48: ventana de 3 octavas (sitio para saltos de octava)
     const high = 12 * (6 + o.octave) + 11;
     const degAt = (d) => fitRange(midiOfDegree(o.rootPc, steps, d), low, high);
 
@@ -811,7 +857,7 @@
   function generateArrangement(opts) {
     const o = Object.assign({
       rootPc: 9, scale: 'minor', bpm: 138, style: 'pluck-melody',
-      density: 0.7, octave: 0, seed: 1, includeChords: true,
+      density: 0.7, octave: 1, seed: 1, includeChords: true,
       progressionId: 'auto', progression: null,
     }, opts);
 
@@ -985,7 +1031,7 @@
   function generateSection(opts) {
     const o = Object.assign({
       rootPc: 9, scale: 'minor', bpm: 138, style: 'pluck-melody',
-      density: 0.7, octave: 0, seed: 1, includeChords: true,
+      density: 0.7, octave: 1, seed: 1, includeChords: true,
       progressionId: 'auto', progression: null,
     }, opts);
     const def = SECTION_DEFS[o.section] || SECTION_DEFS.drop;
@@ -1240,14 +1286,17 @@
         }
       }
       p = end;
-      if (notes.length) tracks.push({ name, notes });
+      // v48: orden por inicio (antes salían en orden de note-off, y el cierre largo
+      // solapado con las últimas semicorcheas las reordenaba)
+      if (notes.length) { notes.sort((a, b) => a.start - b.start || a.midi - b.midi); tracks.push({ name, notes }); }
     }
     const tps = (division || 480) / 4; // ticks por semicorchea
     return {
       bpm,
       tracks: tracks.map((tr) => ({
         name: tr.name,
-        notes: tr.notes.map((n) => ({ start: Math.round(n.start / tps), dur: Math.max(1, Math.round(n.dur / tps)), midi: n.midi, vel: n.vel })),
+        // v48: duración en décimas de paso para que el gate corto sobreviva a importar/exportar
+        notes: tr.notes.map((n) => ({ start: Math.round(n.start / tps), dur: Math.max(0.5, Math.round((n.dur / tps) * 10) / 10), midi: n.midi, vel: n.vel })),
       })),
     };
   }

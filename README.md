@@ -112,7 +112,7 @@ Layout en dos columnas para aprovechar la pantalla en horizontal (menos scroll v
 ### Densidad en todos los estilos (v30)
 El knob de **densidad** ahora controla el relleno en los 11 estilos: en *Uplifting arpegio*, *Psytrance*, *Trance gate* y *Ácido (303)* se caen las notas débiles (semicorcheas y contratiempos) cuando lo bajas, y los tiempos fuertes nunca desaparecen. La cantadita mantiene su frase clásica bajo el 75% y se rellena por encima.
 
-### Interfaz hardware "TranceGen MK-II" (v40 · compactada en v41 · piano roll y presets pulidos en v42 · menús en v43 · pulido visual en v44 · detalles Stitch en v45 · musicalidad en v46 · ritmo y canción afinados en v47)
+### Interfaz hardware "TranceGen MK-II" (v40 · compactada en v41 · piano roll y presets pulidos en v42 · menús en v43 · pulido visual en v44 · detalles Stitch en v45 · musicalidad en v46 · ritmo y canción afinados en v47 · motor afinado a tus referencias en v48)
 Rediseño visual completo con estética de hardware físico, generado con Google Stitch e integrado sin tocar el motor: chasis oscuro con texturas y tornillos, paneles en rack de dos columnas, botones táctiles 3D, LEDs cian/verde, botón de reproducción rojo tipo píldora y **pantalla LCD fija inferior** que mantiene la ayuda contextual (y los mensajes de estado, como "✓ v41 cargada"). El resumen de la melodía (compases, notas, BPM, id) vive en la ventanilla **PARCHE** de la cabecera. Todos los controles y funciones se conservan con sus mismos identificadores; el botón Reproducir cambia a icono ■/▶ sin recargar la página.
 
 En **v41** se compacta todo para caber en una sola pantalla sin scroll vertical: knobs rediseñados al estilo Stitch (bisel + tapa con brillo + pilón de lectura), presets como tarjetas compactas en 3 columnas, progresión en una fila de 4 grados y "MIDI externo" como franja horizontal bajo el Estudio.
@@ -138,6 +138,13 @@ En **v47** (ritmo y canción afinados):
 - **Canción completa de verdad**: la estructura de 40 compases se construye ahora sobre una base de 32 compases, así que Intro, Build, Drop, Break y Drop 2 presentan **material distinto** en cada sección (antes el Drop repetía la Intro y parecía que la canción se acortaba).
 - **Batería siempre en la escucha**: la batería suena siempre al reproducir; la casilla (renombrada a **"Batería en la escucha"**) decide solo si se incluye al exportar el MIDI.
 - **Anillo de foco solo con teclado**: el marco del LED rojo de las casillas ya solo aparece al navegar con el teclado, no al hacer clic.
+
+En **v48** (motor afinado a tus referencias): se analizaron nota a nota 4 melodías WAV y 4 capturas de piano roll del usuario, y el generador se reescribió para producir esa "huella melódica":
+
+- **Registro de lead de trance**: la melodía se genera por defecto con centro en la **octava 5** (select de Octava en +1), en una ventana de 3 octavas que deja sitio a los saltos. Antes vivía una octava más abajo y todo sonaba "en el mismo sitio".
+- **Gate corto**: las semicorcheas y corcheas duran ~70% y la frase respira (como en las referencias); las notas largas se reservan al remate de frase y al cierre. La casilla "Notas largas" sigue alargando todo si la quieres.
+- **4 arquetipos de frase**: la semilla elige el ADN melódico de cada canción — **secuencia** (motivo transportado al acorde siguiente), **arco de octava** (la segunda mitad salta arriba), **llamada y respuesta** (el compás 2 responde una octava arriba) y **ostinato** (celda hipnótica de tonos del acorde con destello de octava). Cada generación suena a OTRO tema, no al mismo retocado. El arquetipo se muestra en la línea de PARCHE.
+- **Importar/exportar MIDI fiel**: el parseador conserva duraciones finas (décimas de paso) y ordena las notas por inicio, de modo que un archivo exportado y vuelto a importar es idéntico.
 
 ## Plugin para Logic Pro (Scripter)
 

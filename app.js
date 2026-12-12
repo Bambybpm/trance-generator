@@ -20,7 +20,7 @@
   const PRESET_KEY = 'trance-presets-v1';
 
   const DEFAULTS = {
-    rootPc: 9, scale: 'minor', style: 'pluck-melody', bars: 8, octave: 0,
+    rootPc: 9, scale: 'minor', style: 'pluck-melody', bars: 8, octave: 1,
     bpm: 138, density: 0.7, seed: 1234, includeChords: true,
     progressionId: 'auto', progression: null, rhythm: 'auto',
     mode: 'melody', figure: 'updown',
@@ -172,7 +172,7 @@
         mode: p.get('md') === 'scale' ? 'scale' : 'melody',
         figure: E.FIGURES[p.get('fg')] ? p.get('fg') : 'updown',
         bars: clampInt(p.get('b'), 4, 40, 8),
-        octave: clampInt(p.get('oc'), -1, 1, 0),
+        octave: clampInt(p.get('oc'), -1, 1, 1),
         bpm: clampInt(p.get('bpm'), 120, 150, 138),
         density: clampInt(p.get('d'), 20, 100, 70) / 100,
         seed: clampInt(p.get('s'), 1, 999999, 1234),
@@ -278,7 +278,7 @@
     const secTxt = m.arrangement ? ' · estructura <b>' + m.sections.map((s) => s.name).join(' – ') + '</b>' : '';
     $('meta').innerHTML =
       `<b>${m.key}</b> · progresión <b>${progTxt}</b> · forma <b>${m.form}</b>${secTxt} · ` +
-      `${m.bars} compases · ${song.notes.length} notas · BPM ${m.bpm}${$('includeDrums').checked ? ' · batería' : ''}${song.voices ? ' · coros SATB' : ''} · melodía <b>#${melodyId(song.notes)}</b>`;
+      `${m.bars} compases · ${song.notes.length} notas · BPM ${m.bpm}${m.archetype ? ' · ' + m.archetype : ''}${$('includeDrums').checked ? ' · batería' : ''}${song.voices ? ' · coros SATB' : ''} · melodía <b>#${melodyId(song.notes)}</b>`;
     stop();
     syncChordCells();
     saveLast();
@@ -1257,7 +1257,7 @@
     '#figure': ['Figura / cifra', 'En modo escala elige qué figura generar (corrida, arpegio, figuras puras...). En los otros modos queda desactivado.'],
     '#root': ['Tonalidad', 'La nota raíz de la escala. A (La) menor es el estándar del trance; cámbiala para adaptarte a tu proyecto.'],
     '#scale': ['Escala', 'El modo musical: menor natural (trance clásico), menor armónica/menor, y las árabes (Hijaz y compañía) para ese toque psytrance oriental.'],
-    '#octave': ['Octava', 'Sube o baja el registro de la melodía. 0 es el estándar del lead; +1 para arpegios brillantes.'],
+    '#octave': ['Octava', 'Registro de la melodía. Por defecto +1: lead de trance con centro en la octava 5 (como tus referencias). 0 y -1 para sonidos más graves.'],
     '#style': ['Estilo', 'Cómo se genera la melodía: pluck melódico, uplifting, gate, psytrance, ácido 303, cantadita mákina... cada uno tiene su rejilla y carácter.'],
     '#rhythm': ['Ritmo', 'Patrón rítmico concreto (corcheas, semicorcheas, offbeat...). En Auto cada estilo usa su ritmo natural.'],
     '#leadSlide': ['Slide del lead', 'Portamento entre notas (las notas "se deslizan"). El ácido 303 lo lleva de serie; en los demás estilos es opcional.'],
@@ -1414,6 +1414,6 @@
   refreshPresetList();
   generate();
   // indicador de versión: si no pone v8, el navegador tiene una copia vieja en caché
-  $('status').textContent = '✓ v47 cargada';
+  $('status').textContent = '✓ v48 cargada';
   setTimeout(() => { if (!$('status').textContent.startsWith('ℹ')) $('status').textContent = ''; }, 3000);
 })();
