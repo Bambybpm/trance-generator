@@ -7,7 +7,7 @@
 <script>
   // Si publico una versión nueva, fuerza una recarga limpia una sola vez
   (function () {
-    var APP_VERSION = 56;
+    var APP_VERSION = 57;
     try {
       if (localStorage.getItem('tg-version') !== String(APP_VERSION)) {
         localStorage.setItem('tg-version', String(APP_VERSION));
@@ -727,7 +727,7 @@
   <footer>
     <span id="counterWrap"><img id="visitCounter" alt="visitas"></span>
     <label class="check" style="margin:0 8px"><input type="checkbox" id="privateMode"> modo privado</label>
-    · <span id="version">v56</span>
+    · <span id="version">v57</span>
   </footer>
 
 </div>
@@ -740,7 +740,7 @@
   <span id="status"></span>
 </div>
 
-<script src="engine.js?v=56"></script>
-<script src="app.js?v=56"></script>
+<script src="engine.js?v=57"></script>
+<script src="app.js?v=57"></script>
 </body>
 </html>

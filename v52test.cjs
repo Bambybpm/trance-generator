@@ -5,22 +5,18 @@ const ok = (cond, msg) => { if (!cond) { fail++; console.log('FALLO:', msg); } }
 
 const base = { fx: 'riser-escala', bars: 4, rootPc: 9, octave: 0, rate: '1/16', span: 2 };
 
-// 1) DIRECCIÓN (v56: el barrido se cicla — la forma se evalúa dentro del primer ciclo,
-//    que con bars 4 / 1/16 / span 2 son 14 notas: 2 octavas x 7 grados)
-const CYC = 14;
+// 1) DIRECCIÓN (v57: subida continua única sobre toda la duración)
 const up = E.buildFx(Object.assign({}, base, { dir: 'subida' }));
 const dn = E.buildFx(Object.assign({}, base, { dir: 'bajada' }));
-ok(up.notes[0].midi < up.notes[CYC - 1].midi, 'subida: primera < ultima del ciclo');
-ok(dn.notes[0].midi > dn.notes[CYC - 1].midi, 'bajada: primera > ultima del ciclo');
-ok(up.notes[up.notes.length - 1].midi >= up.notes[0].midi, 'subida: el FX termina en alto');
+ok(up.notes[0].midi < up.notes[up.notes.length - 1].midi, 'subida: primera < ultima');
+ok(dn.notes[0].midi > dn.notes[dn.notes.length - 1].midi, 'bajada: primera > ultima');
 const ud = E.buildFx(Object.assign({}, base, { dir: 'subida-bajada' }));
-const mids = ud.notes.slice(0, CYC).map(n => n.midi);
+const mids = ud.notes.map(n => n.midi);
 const maxIdx = mids.indexOf(Math.max(...mids));
-ok(maxIdx < CYC - 1 && maxIdx > 0, 'subida-bajada: maximo en el centro del ciclo');
+ok(maxIdx < mids.length - 1 && maxIdx > 0, 'subida-bajada: maximo en el centro, no al final');
 const du = E.buildFx(Object.assign({}, base, { dir: 'bajada-subida' }));
-const dcy = du.notes.slice(0, CYC).map(n => n.midi);
-ok(dcy[0] > dcy[Math.floor(CYC / 2)], 'baja-sube: empieza alto, baja al centro del ciclo');
-ok(dcy[CYC - 1] > dcy[Math.floor(CYC / 2)], 'baja-sube: termina alto el ciclo');
+ok(du.notes[0].midi > du.notes[Math.floor(du.notes.length / 2)].midi, 'baja-sube: empieza alto, baja al centro');
+ok(du.notes[du.notes.length - 1].midi > du.notes[Math.floor(du.notes.length / 2)].midi, 'baja-sube: termina alto');
 // downlifter auto = bajada; forzar subida funciona
 const dl = E.buildFx({ fx: 'downlifter', bars: 4, rootPc: 9, rate: '1/16', span: 2 });
 ok(dl.notes[0].midi > dl.notes[dl.notes.length - 1].midi, 'downlifter auto baja');
