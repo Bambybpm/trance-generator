@@ -7,7 +7,7 @@
 <script>
   // Si publico una versión nueva, fuerza una recarga limpia una sola vez
   (function () {
-    var APP_VERSION = 53;
+    var APP_VERSION = 54;
     try {
       if (localStorage.getItem('tg-version') !== String(APP_VERSION)) {
         localStorage.setItem('tg-version', String(APP_VERSION));
@@ -73,6 +73,36 @@
     background: #1a2333; box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.85); transition: 120ms;
   }
   .led.on { background: #00d4ff; box-shadow: 0 0 8px #00d4ff, inset 0 1px 1px rgba(255, 255, 255, 0.7); }
+  .led.yellow { background: #ffd60a; box-shadow: 0 0 9px #ffd60a, inset 0 1px 1px rgba(255, 255, 255, 0.7); }
+  .led.blink { animation: ledblink 0.9s ease-in-out infinite alternate; }
+  @keyframes ledblink { from { opacity: 1; } to { opacity: 0.35; } }
+
+  /* Boton de play del panel FX (pildora cyan compacta) */
+  .fx-play-btn {
+    width: 40px; height: 40px; border-radius: 9999px; border: none; cursor: pointer;
+    display: inline-flex; align-items: center; justify-content: center; flex: none;
+    background: radial-gradient(circle at 38% 30%, #6be2ff 0%, #00b8e0 55%, #00728c 100%);
+    color: #00242e; font-size: 15px; line-height: 1; padding: 0;
+    box-shadow: inset 0 2px 3px rgba(255, 255, 255, 0.6), inset 0 -3px 6px rgba(0, 0, 0, 0.5),
+      0 0 0 4px #090d16, 0 0 0 5px #26334d, 0 0 16px rgba(0, 212, 255, 0.35), 0 4px 10px rgba(0, 0, 0, 0.7);
+    transition: 80ms ease-out;
+  }
+  .fx-play-btn:hover { filter: brightness(1.12); }
+  .fx-play-btn:active { transform: translateY(1px) scale(0.98); }
+  .fx-play-btn.active {
+    box-shadow: inset 0 2px 4px rgba(255, 255, 255, 0.7), inset 0 -2px 5px rgba(0, 0, 0, 0.45),
+      0 0 0 4px #090d16, 0 0 0 5px #00d4ff, 0 0 22px rgba(0, 212, 255, 0.65), 0 4px 10px rgba(0, 0, 0, 0.7);
+  }
+
+  /* Panel FX en dos columnas: controles a la izquierda, vista a la derecha */
+  .fx-grid { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(260px, 0.85fr); gap: 12px; align-items: start; }
+  .fx-controls { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+  .fx-view { min-width: 0; }
+  @media (max-width: 900px) { .fx-grid { grid-template-columns: 1fr; } }
+
+  /* Acciones integradas en el transporte */
+  .actions-inline { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-left: auto; }
+  .actions-inline .hint { margin: 0; }
 
   h1 { font-family: 'Roboto Condensed', 'Segoe UI', sans-serif; font-size: 20px; letter-spacing: 1.8px; font-weight: 700; text-transform: uppercase; }
   h1 span { color: var(--primary); }
@@ -540,6 +570,31 @@
           </button>
           <label class="check"><input type="checkbox" id="drumPlayback" checked> Batería en la escucha</label>
           <label class="check"><input type="checkbox" id="loop"> Loop</label>
+          <div class="actions-inline">
+            <button class="primary" id="gen">Generar melodía</button>
+            <button id="surprise" title="Combo afinado al azar">Sorpréndeme</button>
+            <button id="resetAll" title="Volver a la configuración de fábrica" class="danger">Reset</button>
+            <details class="dropdown" id="exportMenu">
+              <summary class="export">Exportar ▾</summary>
+              <div class="dropdown-menu">
+                <button id="export" disabled>MIDI completo</button>
+                <button id="exportLead" disabled>Solo lead</button>
+                <button id="exportChords" disabled>Solo acordes</button>
+                <button id="exportVariations" disabled>4 variaciones</button>
+                <button id="exportDrums" disabled>Solo batería</button>
+                <button id="exportWav" disabled>Coros WAV</button>
+                <div class="menurow">
+                  <button id="exportBatch" disabled>Lote</button>
+                  <select id="batchCount">
+                    <option value="5">5</option>
+                    <option value="10" selected>10</option>
+                    <option value="20">20</option>
+                  </select>
+                </div>
+              </div>
+            </details>
+            <span class="hint">El .mid se arrastra directo a Logic Pro, Ableton, FL Studio…</span>
+          </div>
         </div>
       </section>
 
@@ -557,6 +612,8 @@
       <!-- FX (franja compacta) -->
       <section class="hw-panel" id="panelFx">
         <h2><span class="led" id="fxLed"></span> FX <span class="htag">RISERS // EFECTOS</span></h2>
+        <div class="fx-grid">
+        <div class="fx-controls">
         <div class="midirow">
           <select id="fxType">
             <option value="riser-escala" selected>Riser de escala</option>
@@ -574,8 +631,11 @@
             <option value="2">2 compases</option>
             <option value="4" selected>4 compases</option>
             <option value="8">8 compases</option>
+            <option value="16">16 compases</option>
+            <option value="32">32 compases</option>
+            <option value="54">54 compases</option>
           </select>
-          <button id="fxPlay">Escuchar</button>
+          <button id="fxPlay" class="fx-play-btn" aria-label="Escuchar el FX" title="Escuchar el FX"><span id="fxPlayIcon" aria-hidden="true">▶</span></button>
           <button id="fxDownload">Descargar MIDI</button>
         </div>
         <div class="midirow" id="fxConfigRow">
@@ -602,6 +662,13 @@
               <option value="1/16" selected>1/16</option>
               <option value="1/32">1/32</option>
               <option value="glide">Glide</option>
+            </select>
+          </label>
+          <label class="check" data-help="DURACION DE LAS NOTAS: fija (todas iguales), acelera (cada vez mas cortas, sensacion de velocidad creciente) o ralentiza (cada vez mas largas). En Logic puedes filtrar por longitud para recortar">Duración
+            <select id="fxDur">
+              <option value="fija" selected>Fija</option>
+              <option value="acelera">Acelera</option>
+              <option value="ralentiza">Ralentiza</option>
             </select>
           </label>
           <label class="check" data-help="DIRECCION DEL BARRIDO: sube (riser), baja (downlifter), sube y baja, o baja y sube. En Auto el downlifter baja y el resto sube">Dirección
@@ -645,46 +712,21 @@
             </select>
           </label>
         </div>
-        <canvas id="fxRoll" width="920" height="110"></canvas>
-        <div class="hint" id="fxRollHint" style="margin-top:2px">Vista del FX — notas en cian, pitch bend en rojo, caja en gris · cabezal rojo en reproducción</div>
+        </div>
+        <div class="fx-view">
+          <canvas id="fxRoll" width="460" height="140"></canvas>
+          <div class="hint" id="fxRollHint" style="margin-top:2px">Vista del FX — notas en cian, pitch bend en rojo, caja en gris · cabezal rojo en reproducción</div>
+        </div>
+        </div>
       </section>
 
     </div>
   </div>
 
-  <!-- ===== Barra de acciones ===== -->
-  <section class="hw-panel" id="panelActions">
-    <div class="row">
-      <button class="primary" id="gen">Generar melodía</button>
-      <button id="surprise" title="Combo afinado al azar">Sorpréndeme</button>
-      <button id="resetAll" title="Volver a la configuración de fábrica" class="danger">Reset</button>
-      <details class="dropdown" id="exportMenu">
-        <summary class="export">Exportar ▾</summary>
-        <div class="dropdown-menu">
-          <button id="export" disabled>MIDI completo</button>
-          <button id="exportLead" disabled>Solo lead</button>
-          <button id="exportChords" disabled>Solo acordes</button>
-          <button id="exportVariations" disabled>4 variaciones</button>
-          <button id="exportDrums" disabled>Solo batería</button>
-          <button id="exportWav" disabled>Coros WAV</button>
-          <div class="menurow">
-            <button id="exportBatch" disabled>Lote</button>
-            <select id="batchCount">
-              <option value="5">5</option>
-              <option value="10" selected>10</option>
-              <option value="20">20</option>
-            </select>
-          </div>
-        </div>
-      </details>
-      <span class="hint" style="margin:0 0 0 auto">El .mid se arrastra directo a Logic Pro, Ableton, FL Studio…</span>
-    </div>
-  </section>
-
   <footer>
     <span id="counterWrap"><img id="visitCounter" alt="visitas"></span>
     <label class="check" style="margin:0 8px"><input type="checkbox" id="privateMode"> modo privado</label>
-    · <span id="version">v53</span>
+    · <span id="version">v54</span>
   </footer>
 
 </div>
@@ -697,7 +739,7 @@
   <span id="status"></span>
 </div>
 
-<script src="engine.js?v=53"></script>
-<script src="app.js?v=53"></script>
+<script src="engine.js?v=54"></script>
+<script src="app.js?v=54"></script>
 </body>
 </html>
