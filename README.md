@@ -112,7 +112,7 @@ Layout en dos columnas para aprovechar la pantalla en horizontal (menos scroll v
 ### Densidad en todos los estilos (v30)
 El knob de **densidad** ahora controla el relleno en los 11 estilos: en *Uplifting arpegio*, *Psytrance*, *Trance gate* y *Ácido (303)* se caen las notas débiles (semicorcheas y contratiempos) cuando lo bajas, y los tiempos fuertes nunca desaparecen. La cantadita mantiene su frase clásica bajo el 75% y se rellena por encima.
 
-### Interfaz hardware "TranceGen MK-II" (v40 · compactada en v41 · piano roll y presets pulidos en v42 · menús en v43 · pulido visual en v44 · detalles Stitch en v45 · musicalidad en v46 · ritmo y canción afinados en v47 · motor afinado a tus referencias en v48)
+### Interfaz hardware "TranceGen MK-II" (v40 · compactada en v41 · piano roll y presets pulidos en v42 · menús en v43 · pulido visual en v44 · detalles Stitch en v45 · musicalidad en v46 · ritmo y canción afinados en v47 · motor afinado a tus referencias en v48 · ritmo Auto denso y frases cohesionadas en v49)
 Rediseño visual completo con estética de hardware físico, generado con Google Stitch e integrado sin tocar el motor: chasis oscuro con texturas y tornillos, paneles en rack de dos columnas, botones táctiles 3D, LEDs cian/verde, botón de reproducción rojo tipo píldora y **pantalla LCD fija inferior** que mantiene la ayuda contextual (y los mensajes de estado, como "✓ v41 cargada"). El resumen de la melodía (compases, notas, BPM, id) vive en la ventanilla **PARCHE** de la cabecera. Todos los controles y funciones se conservan con sus mismos identificadores; el botón Reproducir cambia a icono ■/▶ sin recargar la página.
 
 En **v41** se compacta todo para caber en una sola pantalla sin scroll vertical: knobs rediseñados al estilo Stitch (bisel + tapa con brillo + pilón de lectura), presets como tarjetas compactas en 3 columnas, progresión en una fila de 4 grados y "MIDI externo" como franja horizontal bajo el Estudio.
@@ -145,6 +145,12 @@ En **v48** (motor afinado a tus referencias): se analizaron nota a nota 4 melod�
 - **Gate corto**: las semicorcheas y corcheas duran ~70% y la frase respira (como en las referencias); las notas largas se reservan al remate de frase y al cierre. La casilla "Notas largas" sigue alargando todo si la quieres.
 - **4 arquetipos de frase**: la semilla elige el ADN melódico de cada canción — **secuencia** (motivo transportado al acorde siguiente), **arco de octava** (la segunda mitad salta arriba), **llamada y respuesta** (el compás 2 responde una octava arriba) y **ostinato** (celda hipnótica de tonos del acorde con destello de octava). Cada generación suena a OTRO tema, no al mismo retocado. El arquetipo se muestra en la línea de PARCHE.
 - **Importar/exportar MIDI fiel**: el parseador conserva duraciones finas (décimas de paso) y ordena las notas por inicio, de modo que un archivo exportado y vuelto a importar es idéntico.
+
+En **v49** (ritmo Auto denso y frases cohesionadas), respondiendo a tu feedback (ritmo Auto ralo e igual entre semillas, aperturas siempre iguales, notas dispersas):
+
+- **Ritmo Auto denso y variado**: en modo Auto los estilos rellenan casi todo el compás (se mantienen muchas más semicorcheas, como en las referencias arpegiadas) y un *wobble* de densidad ligado a la semilla hace que cada generación tenga un groove DISTINTO, no el mismo recortado.
+- **Aperturas que cambian**: el ostinato rota su celda según la semilla (ya no arranca siempre tónica→quinta) y el 15% de las frases abren "en lo alto" (hook una octava arriba, muy trance/máquina).
+- **Frases cohesionadas**: la variación Avar usa el ritmo EXACTO de la frase A (misma figura rítmica), así el motivo se reconoce y deja de sonar disperso; sus mutaciones son ahora suaves (1 nota, a veces 2).
 
 ## Plugin para Logic Pro (Scripter)
 

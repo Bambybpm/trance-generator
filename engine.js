@@ -217,7 +217,8 @@
       const weakAcid = [];
       for (let s = 0; s < 16; s++) if (s % 4 !== 0 && !accents[s]) weakAcid.push(s);
       shuffle(weakAcid, rnd);
-      const dropAcid = new Set(weakAcid.slice(0, Math.round(weakAcid.length * (1 - density))));
+      // v49: acid tambien denso en Auto, con wobble por semilla
+      const dropAcid = new Set(weakAcid.slice(0, Math.round(weakAcid.length * Math.max(0, 1 - density - 0.3 - rnd() * 0.15))));
       for (let s = 0; s < STEPS_PER_PHRASE; s++) {
         const acc = accents[s % 16];
         if (s % 4 !== 0 && !acc && dropAcid.has(s % 16)) continue;
@@ -228,7 +229,9 @@
       // antes cada semicorchea débil caía al azar y el groove no se reconocía
       const weakU = [1, 2, 3, 5, 6, 7, 9, 10, 11, 13, 14, 15];
       shuffle(weakU, rnd);
-      const keepU = Math.min(1, density + 0.25);
+      // v49: Auto llena casi todo (keep +0.45) y la semilla mueve la densidad
+      // (+/- wobble) para que cada semilla tenga un groove distinto, no el mismo recortado
+      const keepU = Math.min(1, density + 0.45 + rnd() * 0.15);
       const dropU = new Set(weakU.slice(0, Math.round(weakU.length * (1 - keepU))));
       for (let s = 0; s < STEPS_PER_PHRASE; s++) {
         if (s % 4 !== 0 && dropU.has(s % 16)) continue;
@@ -238,7 +241,8 @@
       // v47: dropout por posiciones fijas (como uplifting-arp) para que el patrón se repita
       const weakP = [1, 2, 3, 5, 6, 7, 9, 10, 11, 13, 14, 15];
       shuffle(weakP, rnd);
-      const keepP = Math.min(1, density + 0.25);
+      // v49: como uplifting-arp, denso y con wobble por semilla
+      const keepP = Math.min(1, density + 0.45 + rnd() * 0.15);
       const dropP = new Set(weakP.slice(0, Math.round(weakP.length * (1 - keepP))));
       for (let s = 0; s < STEPS_PER_PHRASE; s++) {
         if (s % 4 !== 0 && dropP.has(s % 16)) continue;
@@ -248,7 +252,7 @@
       // v47: semicorcheas sueltas por posiciones fijas (antes: azar por nota)
       const weakS = [1, 3, 5, 7, 9, 11, 13, 15];
       shuffle(weakS, rnd);
-      const keepS = Math.min(1, density + 0.45);
+      const keepS = Math.min(1, density + 0.6 + rnd() * 0.15); // v49: denso + wobble
       const dropS = new Set(weakS.slice(0, Math.round(weakS.length * (1 - keepS))));
       for (let s = 0; s < STEPS_PER_PHRASE; s++) {
         if (s % 4 !== 0 && s % 2 === 1 && dropS.has(s % 16)) continue;
@@ -264,7 +268,7 @@
       const weakG = [];
       for (let bar = 0; bar < 2; bar++) for (const s of base) if (s % 4 !== 0) weakG.push(bar * 16 + s);
       shuffle(weakG, rnd);
-      const keepG = Math.min(1, density + 0.35);
+      const keepG = Math.min(1, density + 0.5 + rnd() * 0.15); // v49: denso + wobble
       const dropG = new Set(weakG.slice(0, Math.round(weakG.length * (1 - keepG))));
       for (let bar = 0; bar < 2; bar++) {
         for (const s of base) {
@@ -377,6 +381,7 @@
     // Estado del contorno melódico (grados de la escala)
     let walk = 7 + Math.floor(rnd() * 3);
     let phraseCache = null; // motivo de la frase A {degs, barOns, roots}, para Avar y ares
+    let rhythmCache = null; // v49: ritmo de la frase A, Avar lo reutiliza EXACTO
     let runSpan = 13, runDir = 1, runStart = 0; // corrida de escala: estado por compás
     let arpRot = 0;                             // arpegio de escala: rotación por compás
 
@@ -385,7 +390,12 @@
       const baseStep = p * STEPS_PER_PHRASE;
       // Avar repite el ritmo exacto de A (misma figura rítmica) para que el motivo se reconozca
       const variantIdx = (role === 'B') ? p + 1 : (role === 'Avar' ? p - 1 : p);
-      const rhythm = buildRhythm(o.style, o.density, rnd, role, variantIdx, o.rhythm, o.sustain);
+      // v49: Avar usa el ritmo EXACTO de A (misma figura ritmica) — el motivo se
+      // reconoce mejor y la frase deja de sonar dispersa
+      const rhythm = (role === 'Avar' && rhythmCache)
+        ? rhythmCache
+        : buildRhythm(o.style, o.density, rnd, role, variantIdx, o.rhythm, o.sustain);
+      if (role === 'A') rhythmCache = rhythm;
 
       // ---- Estilos de rejilla: motor de MOTIVOS (repetición con variación) ----
       // una frase = motivo en el compás 1 + el mismo motivo transportado al
@@ -417,6 +427,8 @@
               cur = (startDeg == null)
                 ? chords[smooth ? (rnd() < 0.3 ? 1 : 0) : pick(rnd, [0, 1, 2, 1])]
                 : clamp(startDeg, -1, 9);
+              // v49: a veces el hook ARRANCA EN LO ALTO (muy trance/makina)
+              if (!smooth && startDeg == null && rnd() < 0.15) cur += 7;
             } else {
               const r = rnd();
               let move;
@@ -449,6 +461,8 @@
           const m = [];
           // v46: arranque variado también en los estilos de arpegio
           let cur = (startDeg == null) ? chords[pick(rnd, [0, 1, 2, 1])] : clamp(startDeg, -1, 9);
+          // v49: apertura en lo alto ocasional tambien en los arpegios
+          if (startDeg == null && rnd() < 0.15) cur += 7;
           const dir = invert ? -1 : (rnd() < 0.5 ? 1 : -1);
           for (let i = 0; i < barOns.length; i++) {
             const stp = barOns[i].step;
@@ -522,12 +536,13 @@
             }
             // v46: muta de 1 a 3 notas débiles y añade a veces un destello de octava,
             // para que la frase varíe de verdad sin dejar de reconocerse el motivo
-            const nMut = 1 + (rnd() < 0.45 ? 1 : 0) + (rnd() < 0.25 ? 1 : 0);
+            // v49: mutaciones suaves (1, a veces 2) — el motivo Avar sigue sonando al mismo tema
+            const nMut = 1 + (rnd() < 0.3 ? 1 : 0);
             for (let k = 0; k < nMut && weak.length; k++) {
               const i = weak.splice(Math.floor(rnd() * weak.length), 1)[0];
               motifDegs[i] = clamp(motifDegs[i] + pick(rnd, [1, -1, 2, -1]), -2, 10);
             }
-            if (weak.length && rnd() < 0.22) {
+            if (weak.length && rnd() < 0.15) { // v49: destello de octava mas puntual
               const i = weak[Math.floor(rnd() * weak.length)];
               motifDegs[i] = clamp(motifDegs[i] + 7, -2, 15);
             }
@@ -548,7 +563,12 @@
         } else {
           const startDeg = (role === 'B') ? Math.min(walk + 3 + Math.floor(rnd() * 2), 8) : null;
           let mA = buildMotif(chA, startDeg);
-          const shA = fitOctaves(mA);
+          // v49: si el compás 2 sube una octava (llamada-respuesta, arco), el compás 1
+          // se coloca con sitio para AMBAS mitades — la respuesta ya no se pliega abajo
+          const headroom = (archetype === 'llamada-respuesta' || archetype === 'arco-octava')
+            ? mA.concat(mA.map((d) => d + 7))
+            : mA;
+          const shA = fitOctaves(headroom);
           if (shA) mA = mA.map((d) => d + shA);
           const t = chB[0] - chA[0];
           const nB = Math.max(1, rhythm.length - gridBarOns);
@@ -556,10 +576,15 @@
           if (archetype === 'ostinato') {
             // v48: ostinato — celda hipnótica de tonos del acorde repetida en los dos
             // compases (muy trance), con destello de octava al cerrar el compás 2
-            const cell = pick(rnd, [[0, 2, 1, 2], [0, 1, 2, 1], [2, 1, 0, 1], [0, 2, 0, 1]]);
+            const baseCell = pick(rnd, [[0, 2, 1, 2], [0, 1, 2, 1], [2, 1, 0, 1], [0, 2, 0, 1]]);
+            // v49: la celda ROTA por semilla — el ostinato ya no arranca siempre
+            // tonica->quinta (la rotacion conserva los tonos del acorde y la repeticion)
+            const rot = Math.floor(rnd() * baseCell.length);
+            const cell = baseCell.map((_, i) => baseCell[(i + rot) % baseCell.length]);
             mA = Array.from({ length: gridBarOns || mA.length }, (_, i) => chA[cell[i % cell.length]]);
-            // v48 fix: el arranque variado (3ª/5ª) siempre anclado al acorde A
-            mA[0] = (startDeg != null) ? nearestChordDegree(clamp(startDeg, -1, 9), chA) : nearestChordDegree(chA[0], chA);
+            // v49: sin override para rol A — la celda rotada ya es tono del acorde
+            // (solo se respeta el arranque alto del rol B)
+            if (startDeg != null) mA[0] = nearestChordDegree(clamp(startDeg, -1, 9), chA);
             mB = Array.from({ length: nB }, (_, i) => chB[cell[i % cell.length]]);
             if (rnd() < 0.6) mB[mB.length - 1] = chB[0] + 7; // destello de octava al cerrar
           } else {
