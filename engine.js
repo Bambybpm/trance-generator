@@ -1213,6 +1213,164 @@
     return new Uint8Array([...header, ...tracks.flat()]);
   }
 
+  // ---- FX (v50): efectos de transición en MIDI — risers, downlifter, redoble,
+  // sub drop, impacto, stutter y sirena de mákina. Todo son notas (+ pitch bend),
+  // listas para arrastrar a Logic sobre un lead/pad de Serum, Vital o Alchemy.
+  const FX_TYPES = {
+    'riser-escala': 'Riser de escala',
+    'riser-cromatico': 'Riser cromático',
+    'riser-bend': 'Riser continuo (pitch bend)',
+    'downlifter': 'Downlifter',
+    'redoble': 'Redoble de caja',
+    'sub-drop': 'Sub drop',
+    'impacto': 'Impacto / hit',
+    'stutter': 'Stutter gate',
+    'sirena': 'Sirena mákina',
+  };
+
+  function buildFx(o) {
+    const cfg = Object.assign({ fx: 'riser-escala', bars: 4, seed: 1234, rootPc: 9, scale: 'minor', octave: 1, bpm: 138 }, o);
+    const fx = FX_TYPES[cfg.fx] ? cfg.fx : 'riser-escala';
+    const bars = clamp(cfg.bars | 0, 1, 8);
+    const total = bars * STEPS_PER_BAR;
+    const scaleDef = SCALES[cfg.scale] || SCALES.minor;
+    const steps = scaleDef.steps;
+    const rnd = mulberry32((((cfg.seed | 0) + 1) * 2654435761) >>> 0);
+    const center = clamp(60 + (cfg.rootPc % 12) + 12 * (cfg.octave | 0), 36, 96);
+    const notes = [];
+    const bends = [];
+    // crescendo acelerado (como un riser de verdad: remata fuerte al final)
+    const cres = (i, n, a, b) => Math.round(a + (b - a) * Math.pow(n <= 1 ? 1 : i / (n - 1), 1.6));
+
+    if (fx === 'riser-escala' || fx === 'riser-cromatico') {
+      // subida de ~3 octavas: por la escala (uplifting) o por semitonos (tensión mákina)
+      const span = fx === 'riser-cromatico' ? 36 : 21;
+      const n = Math.min(span, total);
+      const gap = total / n;
+      for (let i = 0; i < n; i++) {
+        const midi = (fx === 'riser-cromatico')
+          ? clamp(center - 12 + i, 21, 108)
+          : midiOfDegree(cfg.rootPc % 12, steps, i);
+        notes.push({ start: i * gap, dur: Math.max(0.4, gap * 0.85), midi, vel: cres(i, n, 40, 122) });
+      }
+    } else if (fx === 'riser-bend') {
+      // riser "de verdad": una nota sostenida + barrido continuo de pitch bend
+      // de -24 a +24 semitonos (el rango se escribe como RPN en el propio archivo)
+      notes.push({ start: 0, dur: total, midi: clamp(center - 12, 21, 108), vel: 112 });
+      const nB = total * 4;
+      for (let i = 0; i <= nB; i++) {
+        bends.push({ start: (i * total) / nB, value: Math.round(-8192 + (16383 * i) / nB) });
+      }
+    } else if (fx === 'downlifter') {
+      // bajada de ~3 octavas perdiendo fuerza (el inverso del riser)
+      const n = Math.min(21, total);
+      const gap = total / n;
+      for (let i = 0; i < n; i++) {
+        notes.push({ start: i * gap, dur: Math.max(0.4, gap * 0.85), midi: midiOfDegree(cfg.rootPc % 12, steps, 20 - i), vel: cres(n - 1 - i, n, 40, 118) });
+      }
+    } else if (fx === 'redoble') {
+      // caja en semicorcheas con crescendo; el último compás acelera a 1/32 (pre-drop)
+      const last32 = total - STEPS_PER_BAR;
+      for (let s = 0; s < last32; s++) {
+        notes.push({ start: s, dur: 1, midi: 38, vel: cres(s, Math.max(1, last32), 30, 120) });
+      }
+      for (let s = last32; s < total; s += 0.5) {
+        notes.push({ start: s, dur: 0.5, midi: 38, vel: cres(Math.round((s - last32) * 2), STEPS_PER_BAR * 2, 110, 127) });
+      }
+    } else if (fx === 'sub-drop') {
+      // sub grave que sostiene y cae una octava a mitad de frase
+      const sub = clamp(24 + (cfg.rootPc % 12), 33, 108);
+      notes.push({ start: 0, dur: total / 2, midi: sub, vel: 122 });
+      notes.push({ start: total / 2, dur: total / 2, midi: Math.max(21, sub - 12), vel: 92 });
+    } else if (fx === 'impacto') {
+      // hit: acorde de tónica + golpe de bajo (para el arranque del drop)
+      const ch = chordDegrees(0);
+      for (const d of ch) {
+        notes.push({ start: 0, dur: 4, midi: clamp(midiOfDegree(cfg.rootPc % 12, steps, d), 21, 108), vel: 127 });
+      }
+      notes.push({ start: 0, dur: 8, midi: clamp(midiOfDegree(cfg.rootPc % 12, steps, 0) - 24, 21, 108), vel: 127 });
+      notes.push({ start: 4, dur: 4, midi: clamp(midiOfDegree(cfg.rootPc % 12, steps, 0), 21, 108), vel: 100 });
+    } else if (fx === 'stutter') {
+      // repeticiones de 1/32 sobre una nota alta (gate FX)
+      const m = clamp(center + 7, 21, 108);
+      for (let s = 0, i = 0; s < total; s += 0.5, i++) {
+        notes.push({ start: s, dur: 0.35, midi: m, vel: i % 8 === 0 ? 120 : (i % 2 === 0 ? 96 : 78) });
+      }
+    } else if (fx === 'sirena') {
+      // dos notas vecinas alternándose con vibrato de pitch bend (clásico de mákina)
+      const m = clamp(center - 12, 21, 108);
+      for (let s = 0, i = 0; s < total; s += 2, i++) {
+        notes.push({ start: s, dur: 1.8, midi: i % 2 ? Math.min(108, m + 2) : m, vel: 112 });
+      }
+      const nB = total * 2;
+      for (let i = 0; i <= nB; i++) {
+        bends.push({ start: (i * total) / nB, value: Math.round(683 * Math.sin((i * Math.PI) / 4)) });
+      }
+    }
+
+    return {
+      notes,
+      bends,
+      meta: {
+        bpm: cfg.bpm | 0 || 138,
+        key: NOTE_NAMES[cfg.rootPc % 12] + ' ' + scaleDef.name,
+        rootPc: cfg.rootPc % 12,
+        scale: cfg.scale,
+        fx,
+        fxName: FX_TYPES[fx],
+        bars,
+        totalSteps: total,
+        ticksPerStep: TICKS_PER_STEP,
+        bendRange: fx === 'riser-bend' ? 24 : (fx === 'sirena' ? 12 : 0),
+        drumsFx: fx === 'redoble',
+      },
+    };
+  }
+
+  // eventos de una pista FX: notas + pitch bends ordenados en un solo canal
+  function fxTrackEvents(fx, tps, ch) {
+    const evs = [];
+    for (const n of fx.notes) {
+      const start = Math.round(n.start * tps);
+      const end = Math.max(start + 1, Math.round((n.start + n.dur) * tps) - 1);
+      const vel = clamp(n.vel | 0, 1, 127);
+      evs.push({ tick: start, order: 1, data: [0x90 | ch, n.midi & 127, vel] });
+      evs.push({ tick: end, order: 0, data: [0x80 | ch, n.midi & 127, 0x40] });
+    }
+    for (const b of fx.bends || []) {
+      const v = clamp(b.value | 0, -8192, 8191);
+      evs.push({ tick: Math.round(b.start * tps), order: 2, data: [0xe0 | ch, v & 127, (v >> 7) & 127] });
+    }
+    evs.sort((a, b) => a.tick - b.tick || a.order - b.order);
+    let last = 0;
+    return evs.map((ev) => { const out = { delta: ev.tick - last, data: ev.data }; last = ev.tick; return out; });
+  }
+
+  function buildFxMidiFile(fx) {
+    const tps = (fx.meta && fx.meta.ticksPerStep) || TICKS_PER_STEP;
+    const usPerQuarter = Math.round(60000000 / ((fx.meta && fx.meta.bpm) || 138));
+    const tempoTrack = trackChunk([
+      { delta: 0, data: [0xff, 0x03, ...vlqStr('Trance Generator FX')] },
+      { delta: 0, data: [0xff, 0x51, 0x03, (usPerQuarter >> 16) & 255, (usPerQuarter >> 8) & 255, usPerQuarter & 255] },
+      { delta: 0, data: [0xff, 0x58, 0x04, 4, 2, 24, 8] },
+    ]);
+    const ch = (fx.meta && fx.meta.drumsFx) ? 9 : 0;
+    const evs = [{ delta: 0, data: [0xff, 0x03, ...vlqStr('FX: ' + ((fx.meta && fx.meta.fxName) || 'Efecto'))] }];
+    const range = fx.meta && fx.meta.bendRange;
+    if (range) {
+      // RPN 0,0 = sensibilidad de pitch bend; sin esto los synths solo doblan ±2 semitonos
+      evs.push({ delta: 0, data: [0xb0 | ch, 101, 0] });
+      evs.push({ delta: 0, data: [0xb0 | ch, 100, 0] });
+      evs.push({ delta: 0, data: [0xb0 | ch, 6, range] });
+      evs.push({ delta: 0, data: [0xb0 | ch, 38, 0] });
+      evs.push({ delta: 0, data: [0xb0 | ch, 101, 127] });
+      evs.push({ delta: 0, data: [0xb0 | ch, 100, 127] });
+    }
+    const track = trackChunk([...evs, ...fxTrackEvents(fx, tps, ch)]);
+    const header = [...str4('MThd'), ...u32(6), ...u16(1), ...u16(2), ...u16(PPQ)];
+    return new Uint8Array([...header, ...tempoTrack, ...track]);
+  }
+
   // ---- MIDI externo (v28): los controles actúan sobre el MIDI cargado ----
 
   // recoloca las notas del MIDI importado sobre el patrón del selector de ritmo
@@ -1436,7 +1594,7 @@
     return out;
   }
 
-  const api = { generate, generateArrangement, generateSection, generateChoir, generateScale, buildDrums, buildMidiFile, parseMidi, chordsFor, varyMidi, regridMidi, adjustMidiDensity, lengthenMidi, variations, snapToScale, SECTION_DEFS, SCALES, STYLES, RHYTHMS, FIGURES, PURE_FIGURES, PROGRESSIONS, NOTE_NAMES, PPQ, STEPS_PER_BAR };
+  const api = { generate, generateArrangement, generateSection, generateChoir, generateScale, buildDrums, buildMidiFile, buildFx, buildFxMidiFile, FX_TYPES, parseMidi, chordsFor, varyMidi, regridMidi, adjustMidiDensity, lengthenMidi, variations, snapToScale, SECTION_DEFS, SCALES, STYLES, RHYTHMS, FIGURES, PURE_FIGURES, PROGRESSIONS, NOTE_NAMES, PPQ, STEPS_PER_BAR };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.TranceEngine = api;
 })(typeof self !== 'undefined' ? self : this);

@@ -1010,6 +1010,121 @@
     });
   }
 
+  // ---------- FX (v50): risers y efectos de transición ----------
+  let fxCur = null;
+  let fxAudio = null;
+  let fxPlaying = false;
+  function currentFx() {
+    const o = opts();
+    fxCur = E.buildFx({
+      fx: $('fxType').value,
+      bars: +$('fxBars').value,
+      seed: o.seed,
+      rootPc: o.rootPc,
+      scale: o.scale,
+      octave: o.octave,
+      bpm: o.bpm,
+    });
+    return fxCur;
+  }
+  function setFxPlayBtn(on) {
+    const b = $('fxPlay');
+    if (!b) return;
+    b.textContent = on ? 'Parar FX' : 'Escuchar';
+    b.classList.toggle('active', on);
+  }
+  function stopFx() {
+    fxPlaying = false;
+    setFxPlayBtn(false);
+    setDspLed(false);
+    if (fxAudio) { fxAudio.close(); fxAudio = null; }
+  }
+  function playFx() {
+    if (fxPlaying) { stopFx(); return; }
+    stop(); // corta la melodía si estaba sonando
+    const fx = currentFx();
+    fxAudio = new (window.AudioContext || window.webkitAudioContext)();
+    if (fxAudio.state === 'suspended') fxAudio.resume();
+    fxPlaying = true;
+    setFxPlayBtn(true);
+    setDspLed(true);
+    const stepSec = 60 / fx.meta.bpm / 4;
+    const t0 = fxAudio.currentTime + 0.1;
+    const master = fxAudio.createGain();
+    master.gain.value = 0.5;
+    master.connect(fxAudio.destination);
+    if (fx.meta.drumsFx) {
+      // redoble: ráfagas de ruido filtrado (caja), con el crescendo de las velocidades
+      const noiseBuf = fxAudio.createBuffer(1, Math.floor(fxAudio.sampleRate * 0.3), fxAudio.sampleRate);
+      const nd = noiseBuf.getChannelData(0);
+      for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
+      fx.notes.forEach((n) => {
+        const t = t0 + n.start * stepSec;
+        const src = fxAudio.createBufferSource();
+        src.buffer = noiseBuf;
+        const f = fxAudio.createBiquadFilter();
+        f.type = 'highpass';
+        f.frequency.value = 1400;
+        const g = fxAudio.createGain();
+        const v = (n.vel / 127) * 0.5;
+        g.gain.setValueAtTime(v, t);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + 0.1);
+        src.connect(f); f.connect(g); g.connect(master);
+        src.start(t); src.stop(t + 0.12);
+      });
+    } else {
+      fx.notes.forEach((n) => {
+        const t = t0 + n.start * stepSec;
+        const d = Math.max(0.05, n.dur * stepSec);
+        const osc = fxAudio.createOscillator();
+        osc.type = 'sawtooth';
+        const g = fxAudio.createGain();
+        const v = (n.vel / 127) * 0.3;
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.exponentialRampToValueAtTime(v, t + 0.02);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+        const filt = fxAudio.createBiquadFilter();
+        filt.type = 'lowpass';
+        filt.frequency.setValueAtTime(3500, t);
+        filt.frequency.exponentialRampToValueAtTime(900, t + d);
+        osc.connect(filt); filt.connect(g); g.connect(master);
+        const f0 = noteFreq(n.midi);
+        const myBends = (fx.bends || []).filter((b) => b.start >= n.start && b.start <= n.start + n.dur);
+        if (myBends.length > 1) {
+          // el barrido de pitch bend se oye en la escucha (como en el synth)
+          const range = fx.meta.bendRange || 2;
+          const freqAt = (val) => Math.max(20, f0 * Math.pow(2, (val / 8192) * range / 12));
+          osc.frequency.setValueAtTime(freqAt(myBends[0].value), t);
+          myBends.forEach((b) => osc.frequency.exponentialRampToValueAtTime(freqAt(b.value), t0 + b.start * stepSec));
+        } else {
+          osc.frequency.value = f0;
+        }
+        osc.start(t); osc.stop(t + d + 0.05);
+      });
+    }
+    setTimeout(() => { if (fxPlaying) stopFx(); }, (fx.meta.totalSteps * stepSec + 0.4) * 1000);
+  }
+  $('fxType').addEventListener('change', () => {
+    currentFx();
+    $('status').textContent = 'FX: ' + $('fxType').options[$('fxType').selectedIndex].text;
+    setTimeout(() => $('status').textContent = '', 3000);
+  });
+  $('fxBars').addEventListener('change', () => currentFx());
+  $('fxPlay').addEventListener('click', playFx);
+  $('fxDownload').addEventListener('click', () => {
+    const fx = currentFx();
+    const bytes = E.buildFxMidiFile(fx);
+    const blob = new Blob([bytes], { type: 'audio/midi' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `trance-fx-${fx.meta.fx}-${fx.meta.bpm}bpm-${fx.meta.bars}bars-${Date.now()}.mid`;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    $('status').textContent = '✓ FX exportado — arrástralo a Logic sobre la pista de un synth (Serum, Vital, Alchemy)';
+    setTimeout(() => $('status').textContent = '', 5000);
+  });
+  currentFx(); // primer FX listo
+
   // ---------- Presets ----------
   function loadPresets() {
     try { return JSON.parse(localStorage.getItem(PRESET_KEY)) || {}; } catch (e) { return {}; }
@@ -1241,6 +1356,11 @@
     '#panelForm': ['Forma & progresión', 'Tonalidad, escala, compases y la progresión de acordes: 4 grados que se repiten. Cambia uno y la melodía se rehace encajando con el nuevo acorde al momento.'],
     '#panelChar': ['Carácter', 'El modo (Melodía, Escala o Coros), el estilo, el ritmo y la semilla que da personalidad a la melodía.'],
     '#panelMidi': ['MIDI externo', 'Carga, varía y recupera tu propio archivo .mid. El LED se enciende cuando hay un MIDI cargado.'],
+    '#panelFx': ['FX: risers y efectos', 'Genera risers, redobles, sub drops, impactos, stutters y sirenas de mákina, todo en MIDI. Son las transiciones que metes justo antes del drop.'],
+    '#fxType': ['Tipo de FX', 'Riser de escala (sube por la escala con crescendo), cromático (semitonos), continuo (barrido real de pitch bend de ±24 semitonos), downlifter (bajada), redoble de caja pre-drop, sub drop, impacto, stutter de 1/32 y sirena de mákina.'],
+    '#fxBars': ['Duración del FX', 'De 1 a 8 compases. El clásico del uplifting: riser de 4 u 8 compases que remata justo al empezar el drop.'],
+    '#fxPlay': ['Escuchar FX', 'Reproduce el efecto elegido con el BPM actual. Pulsa otra vez para pararlo.'],
+    '#fxDownload': ['Descargar MIDI del FX', 'Exporta el efecto como .mid de 1 pista (con pitch bend incluido). Arrástralo a Logic sobre la pista de un synth y suena.'],
     '#presetMenu': ['Banco de presets', 'Abre el menú con los 12 puntos de partida agrupados en "Clásicos" y "Explorar". Un clic y la melodía se genera con ese combo.'],
     '#zoomMenu': ['Vista: zoom y pantalla completa', 'Amplía o reduce toda la interfaz (se recuerda entre sesiones), vuelve al 100% o ponla a pantalla completa.'],
     '#panelActions': ['Acciones', 'Generar, reproducir con bombo, editar el piano roll y exportar todo a MIDI o WAV.'],
@@ -1414,6 +1534,6 @@
   refreshPresetList();
   generate();
   // indicador de versión: si no pone v8, el navegador tiene una copia vieja en caché
-  $('status').textContent = '✓ v49 cargada';
+  $('status').textContent = '✓ v50 cargada';
   setTimeout(() => { if (!$('status').textContent.startsWith('ℹ')) $('status').textContent = ''; }, 3000);
 })();
