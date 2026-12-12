@@ -7,7 +7,7 @@
 <script>
   // Si publico una versión nueva, fuerza una recarga limpia una sola vez
   (function () {
-    var APP_VERSION = 52;
+    var APP_VERSION = 53;
     try {
       if (localStorage.getItem('tg-version') !== String(APP_VERSION)) {
         localStorage.setItem('tg-version', String(APP_VERSION));
@@ -579,6 +579,11 @@
           <button id="fxDownload">Descargar MIDI</button>
         </div>
         <div class="midirow" id="fxConfigRow">
+          <label class="check" data-help="PRESETS FX: 20 combos afinados listos (risers, downlifter, redobles, sub drop, impacto, gate psytrance...). Al elegir uno se configuran todos los controles del panel">Preset
+            <select id="fxPreset">
+              <option value="">— Elige preset FX —</option>
+            </select>
+          </label>
           <div class="knob" id="fxCurveKnobWrap">
             <svg id="fxCurveKnob" width="64" height="64" viewBox="0 0 80 80" style="width:64px;height:64px">
               <circle class="knob-bezel" cx="40" cy="40" r="37"></circle>
@@ -679,7 +684,7 @@
   <footer>
     <span id="counterWrap"><img id="visitCounter" alt="visitas"></span>
     <label class="check" style="margin:0 8px"><input type="checkbox" id="privateMode"> modo privado</label>
-    · <span id="version">v52</span>
+    · <span id="version">v53</span>
   </footer>
 
 </div>
@@ -692,7 +697,7 @@
   <span id="status"></span>
 </div>
 
-<script src="engine.js?v=52"></script>
-<script src="app.js?v=52"></script>
+<script src="engine.js?v=53"></script>
+<script src="app.js?v=53"></script>
 </body>
 </html>

@@ -152,6 +152,8 @@ En **v50** (sección de FX): nuevo panel **FX** para generar efectos de transici
 - **Duración de 1 a 8 compases** y BPM de la app. La semilla del panel de Carácter hace que cada FX sea ligeramente distinto y determinista.
 - **Escucha en el navegador** (incluido el barrido de pitch bend) y descarga de un .mid de 1 pista con nombre "FX: ...".
 
+En **v53** (20 presets de FX), un desplegable **Preset** al principio del panel FX carga de un clic combos ya afinados: riser épico de 8 compases, pre-drop uplifting, riser psy 1/32, dos risers sobre voz (+1), downlifters, glide cinemático, bend etéreo, sube-baja psy, baja-sube, tres redobles (clásico, rápido, anuncio), sub drop, impacto al drop, stutter psy, sirena mákina, gate psytrance y swell con vibrato. Al elegir uno se configuran tipo, compases, cifra, octavas, afinación, registro, dirección, LFO y curva — y después puedes retocar cualquier control.
+
 En **v52** (el FX se dirige, se modula y se ve sonar), completando el panel FX:
 
 - **Dirección del barrido**: Sube (riser clásico), Baja (downlifter), **Sube y baja** y **Baja y sube** — las cuatro formas en los risers de escala, cromático, continuo (bend) y glide.

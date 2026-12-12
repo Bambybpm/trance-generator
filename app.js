@@ -1012,7 +1012,7 @@
     });
   }
 
-  // ---------- FX (v52): risers y efectos de transición ----------
+  // ---------- FX (v53): risers y efectos de transición + 20 presets ----------
   let fxCur = null;
   let fxAudio = null;
   let fxPlaying = false;
@@ -1038,7 +1038,7 @@
     drawFxRoll();
     return fxCur;
   }
-  // v52: mini piano roll del FX dentro de su panel (notas cian, bend rojo, caja gris)
+  // v53: mini piano roll del FX dentro de su panel (notas cian, bend rojo, caja gris)
   // y cabezal de reproducción en movimiento sobre la vista
   let fxPlayStep = -1;
   let fxRollTimer = null;
@@ -1191,6 +1191,60 @@
     $(id).addEventListener('change', () => currentFx());
   });
   $('fxCurveK').addEventListener('change', () => currentFx());
+
+  // v53: 20 presets de FX afinados — combos listos de un clic
+  const FX_PRESETS = [
+    { name: 'Riser épico 8 comp.', cfg: { fx: 'riser-escala', bars: 8, rate: '1/16', span: 4, curveK: 90, dir: 'subida', tune: 'escala', octShift: 0, lfo: 'no' } },
+    { name: 'Pre-drop uplifting', cfg: { fx: 'riser-escala', bars: 4, rate: '1/16', span: 3, curveK: 95, dir: 'subida', tune: 'escala', octShift: 0, lfo: 'no' } },
+    { name: 'Riser psy 2 comp.', cfg: { fx: 'riser-cromatico', bars: 2, rate: '1/32', span: 3, curveK: 85, dir: 'subida', tune: 'cromatico', octShift: 0, lfo: 'no' } },
+    { name: 'Riser sobre voz +1', cfg: { fx: 'riser-cromatico', bars: 4, rate: '1/16', span: 2, curveK: 80, dir: 'subida', tune: 'cromatico', octShift: 1, lfo: 'no' } },
+    { name: 'Brillo sobre voz +1', cfg: { fx: 'riser-cromatico', bars: 4, rate: '1/32', span: 1, curveK: 75, dir: 'subida', tune: 'cromatico', octShift: 1, lfo: 'no' } },
+    { name: 'Downlifter 2 comp.', cfg: { fx: 'downlifter', bars: 2, rate: '1/16', span: 2, curveK: 70, dir: 'auto', tune: 'escala', octShift: 0, lfo: 'no' } },
+    { name: 'Caída épica 4 comp.', cfg: { fx: 'downlifter', bars: 4, rate: '1/16', span: 3, curveK: 60, dir: 'auto', tune: 'escala', octShift: 0, lfo: 'no' } },
+    { name: 'Glide cinemático 8', cfg: { fx: 'riser-escala', bars: 8, rate: 'glide', span: 3, curveK: 90, dir: 'subida', tune: 'escala', octShift: 0, lfo: 'no' } },
+    { name: 'Bend etéreo 4 comp.', cfg: { fx: 'riser-bend', bars: 4, rate: '1/16', span: 2, curveK: 75, dir: 'subida', tune: 'escala', octShift: 0, lfo: 'no' } },
+    { name: 'Sube-baja psy 4', cfg: { fx: 'riser-cromatico', bars: 4, rate: '1/32', span: 2, curveK: 85, dir: 'subida-bajada', tune: 'cromatico', octShift: 0, lfo: 'no' } },
+    { name: 'Baja-sube tensión 4', cfg: { fx: 'riser-escala', bars: 4, rate: '1/16', span: 2, curveK: 80, dir: 'bajada-subida', tune: 'escala', octShift: 0, lfo: 'no' } },
+    { name: 'Redoble clásico 4', cfg: { fx: 'redoble', bars: 4, rate: '1/16', span: 3, curveK: 70, dir: 'auto', tune: 'auto', octShift: 0, lfo: 'no' } },
+    { name: 'Redoble rápido 2', cfg: { fx: 'redoble', bars: 2, rate: '1/32', span: 3, curveK: 70, dir: 'auto', tune: 'auto', octShift: 0, lfo: 'no' } },
+    { name: 'Redoble anuncio 8', cfg: { fx: 'redoble', bars: 8, rate: '1/8', span: 3, curveK: 70, dir: 'auto', tune: 'auto', octShift: 0, lfo: 'no' } },
+    { name: 'Sub drop 4 comp.', cfg: { fx: 'sub-drop', bars: 4, rate: '1/16', span: 3, curveK: 70, dir: 'auto', tune: 'auto', octShift: 0, lfo: 'no' } },
+    { name: 'Impacto al drop', cfg: { fx: 'impacto', bars: 1, rate: '1/16', span: 3, curveK: 70, dir: 'auto', tune: 'auto', octShift: 0, lfo: 'no' } },
+    { name: 'Stutter psy 2', cfg: { fx: 'stutter', bars: 2, rate: '1/16', span: 3, curveK: 70, dir: 'auto', tune: 'auto', octShift: 0, lfo: 'tri-1/16' } },
+    { name: 'Sirena mákina 4', cfg: { fx: 'sirena', bars: 4, rate: '1/16', span: 3, curveK: 70, dir: 'auto', tune: 'auto', octShift: 0, lfo: 'tri-1/8' } },
+    { name: 'Gate psytrance 4', cfg: { fx: 'riser-escala', bars: 4, rate: '1/16', span: 2, curveK: 50, dir: 'subida', tune: 'escala', octShift: 0, lfo: 'sq-1/16' } },
+    { name: 'Swell vibrato 8', cfg: { fx: 'riser-escala', bars: 8, rate: 'glide', span: 2, curveK: 85, dir: 'subida', tune: 'escala', octShift: 0, lfo: 'tri-1/8' } },
+  ];
+  function applyFxPreset(i) {
+    const p = FX_PRESETS[i];
+    if (!p) return;
+    $('fxType').value = p.cfg.fx;
+    $('fxBars').value = String(p.cfg.bars);
+    $('fxRate').value = p.cfg.rate;
+    $('fxSpan').value = String(p.cfg.span);
+    $('fxTune').value = p.cfg.tune;
+    $('fxOct').value = String(p.cfg.octShift);
+    $('fxDir').value = p.cfg.dir;
+    $('fxLfo').value = p.cfg.lfo;
+    $('fxCurveK').value = String(p.cfg.curveK);
+    drawKnob(knobs.fxKurve);
+    currentFx();
+    $('status').textContent = '✓ Preset FX: ' + p.name;
+    setTimeout(() => { if ($('status').textContent === '✓ Preset FX: ' + p.name) $('status').textContent = ''; }, 3500);
+  }
+  {
+    const sel = $('fxPreset');
+    FX_PRESETS.forEach((p, i) => {
+      const o = document.createElement('option');
+      o.value = String(i);
+      o.textContent = p.name;
+      sel.appendChild(o);
+    });
+    sel.addEventListener('change', () => {
+      if (sel.value === '') return;
+      applyFxPreset(+sel.value);
+    });
+  }
   $('fxPlay').addEventListener('click', playFx);
   $('fxDownload').addEventListener('click', () => {
     const fx = currentFx();
@@ -1442,6 +1496,7 @@
     '#fxBars': ['Duración del FX', 'De 1 a 8 compases. El clásico del uplifting: riser de 4 u 8 compases que remata justo al empezar el drop.'],
     '#fxPlay': ['Escuchar FX', 'Reproduce el efecto elegido con el BPM actual. Pulsa otra vez para pararlo.'],
     '#fxDownload': ['Descargar MIDI del FX', 'Exporta el efecto como .mid de 1 pista (con pitch bend incluido). Arrástralo a Logic sobre la pista de un synth y suena.'],
+    '#fxPreset': ['Presets FX', '20 combos afinados listos: risers épicos y psy, riser sobre voz, downlifters, glide cinemático, sube-baja, redobles a tres cifras, sub drop, impacto, stutter, sirena mákina, gate psytrance y swell con vibrato. Al elegir uno se configuran curva, cifra, octavas, afinación, registro, dirección y LFO.'],
     '#fxCurveKnobWrap': ['Knob de curva', 'Forma del crescendo: a la izquierda (0%) el FX se dispara pronto; a la derecha (100%) aguanta callado y explota al final (la típica del drop). Doble clic vuelve al 70%.'],
     '#fxDir': ['Dirección del barrido', 'Sube (riser clásico), baja (downlifter), sube y baja, o baja y sube — todo dentro de los mismos compases. En Auto el downlifter baja y el resto sube. Afecta a los 4 tipos de riser.'],
     '#fxLfo': ['LFO del FX', 'Modula el volumen del efecto: triangular = swell rítmico; cuadrada (Gate) = cortes secos, muy psytrance. En el glide con pitch bend se oye como vibrato.'],
@@ -1623,6 +1678,6 @@
   refreshPresetList();
   generate();
   // indicador de versión: si no pone v8, el navegador tiene una copia vieja en caché
-  $('status').textContent = '✓ v52 cargada';
+  $('status').textContent = '✓ v53 cargada';
   setTimeout(() => { if (!$('status').textContent.startsWith('ℹ')) $('status').textContent = ''; }, 3000);
 })();
