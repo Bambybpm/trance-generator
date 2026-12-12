@@ -251,9 +251,9 @@
       song = E.generateSection(o); // parte suelta: lleva su batería
     } else {
       song = o.bars === 40 ? E.generateArrangement(o) : E.generate(o);
-      if (o.includeDrums) {
-        song.drums = E.buildDrums({ seed: o.seed, bars: song.meta.bars, density: o.density });
-      }
+      // v47: la batería se construye SIEMPRE para la escucha; la casilla
+      // "Batería en el MIDI" decide solo al exportar (antes sin ella no sonaba nada)
+      song.drums = E.buildDrums({ seed: o.seed, bars: song.meta.bars, density: o.density });
     }
     // v27: si hay un MIDI cargado (modo melodía sin sección), la melodía ES el MIDI importado
     if (imported && o.mode === 'melody' && (!o.section || o.section === 'none')) {
@@ -278,7 +278,7 @@
     const secTxt = m.arrangement ? ' · estructura <b>' + m.sections.map((s) => s.name).join(' – ') + '</b>' : '';
     $('meta').innerHTML =
       `<b>${m.key}</b> · progresión <b>${progTxt}</b> · forma <b>${m.form}</b>${secTxt} · ` +
-      `${m.bars} compases · ${song.notes.length} notas · BPM ${m.bpm}${(song.drums && song.drums.length) ? ' · batería' : ''}${song.voices ? ' · coros SATB' : ''} · melodía <b>#${melodyId(song.notes)}</b>`;
+      `${m.bars} compases · ${song.notes.length} notas · BPM ${m.bpm}${$('includeDrums').checked ? ' · batería' : ''}${song.voices ? ' · coros SATB' : ''} · melodía <b>#${melodyId(song.notes)}</b>`;
     stop();
     syncChordCells();
     saveLast();
@@ -955,7 +955,8 @@
 
   function exportMidi() {
     if (!song) return;
-    downloadMidi(song, '');
+    // v47: la casilla "Batería en el MIDI" decide aquí (la escucha tiene siempre batería)
+    downloadMidi($('includeDrums').checked ? song : Object.assign({}, song, { drums: [] }), '');
     $('status').textContent = '✓ MIDI exportado — arrástralo a tu DAW';
     setTimeout(() => $('status').textContent = '', 4000);
   }
@@ -981,7 +982,8 @@
       setTimeout(() => {
         const bo = Object.assign({}, o, { seed: ((o.seed + i * 7919) % 999999) + 1 });
         const bs = bo.bars === 40 ? E.generateArrangement(bo) : E.generate(bo);
-        downloadMidi(bs, '-lote' + String(i + 1).padStart(2, '0'));
+        if (bo.includeDrums) bs.drums = E.buildDrums({ seed: bo.seed, bars: bs.meta.bars, density: bo.density });
+        downloadMidi(bo.includeDrums ? bs : Object.assign({}, bs, { drums: [] }), '-lote' + String(i + 1).padStart(2, '0'));
         if (i === n - 1) {
           $('status').textContent = `✓ ${n} melodías exportadas (acepta "permitir varias descargas" si Chrome lo pide)`;
           setTimeout(() => $('status').textContent = '', 5000);
@@ -1280,7 +1282,7 @@
     '#resetAll': ['Reset', 'Vuelve a la configuración de fábrica: limpia el MIDI cargado, los ajustes y genera de nuevo desde cero.'],
     '#surprise': ['Sorpréndeme', 'Combo afinado al azar: estilo, escala y progresión que funcionan bien juntos. Ideal para descubrir sonidos nuevos.'],
     '#play': ['▶ Reproducir / ■ Parar', 'Escucha la melodía con el sinte integrado, sin necesidad de nada conectado.'],
-    '#drumPlayback': ['Bombo en la escucha', 'Añade un bombo de referencia para comprobar cómo encaja la melodía con el beat. No se exporta salvo con "Batería en el MIDI".'],
+    '#drumPlayback': ['Batería en la escucha', 'Oye la batería (bombo, hats y palmas) mientras suena la melodía, tengas o no "Batería en el MIDI" marcado: esa casilla decide solo si la batería va al archivo exportado.'],
     '#loop': ['Loop', 'Repite la escucha en bucle: así oyes al instante los cambios de knobs y opciones mientras ajustas.'],
     '#exportMenu': ['Exportar', 'Abre el menú con todas las exportaciones: MIDI completo, solo lead, solo acordes, variaciones, batería y coros WAV.'],
     '#export': ['MIDI completo', 'Descarga el .mid con lead + acordes + bajo (y batería si la activaste). Arrástralo directo a Logic Pro.'],
@@ -1412,6 +1414,6 @@
   refreshPresetList();
   generate();
   // indicador de versión: si no pone v8, el navegador tiene una copia vieja en caché
-  $('status').textContent = '✓ v46 cargada';
+  $('status').textContent = '✓ v47 cargada';
   setTimeout(() => { if (!$('status').textContent.startsWith('ℹ')) $('status').textContent = ''; }, 3000);
 })();
