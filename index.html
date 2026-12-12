@@ -7,7 +7,7 @@
 <script>
   // Si publico una versión nueva, fuerza una recarga limpia una sola vez
   (function () {
-    var APP_VERSION = 49;
+    var APP_VERSION = 50;
     try {
       if (localStorage.getItem('tg-version') !== String(APP_VERSION)) {
         localStorage.setItem('tg-version', String(APP_VERSION));
@@ -553,6 +553,32 @@
         </div>
       </section>
 
+      <!-- FX (franja compacta) -->
+      <section class="hw-panel" id="panelFx">
+        <h2><span class="led" id="fxLed"></span> FX <span class="htag">RISERS // EFECTOS</span></h2>
+        <div class="midirow">
+          <select id="fxType">
+            <option value="riser-escala" selected>Riser de escala</option>
+            <option value="riser-cromatico">Riser cromático</option>
+            <option value="riser-bend">Riser continuo (pitch bend)</option>
+            <option value="downlifter">Downlifter</option>
+            <option value="redoble">Redoble de caja</option>
+            <option value="sub-drop">Sub drop</option>
+            <option value="impacto">Impacto / hit</option>
+            <option value="stutter">Stutter gate (1/32)</option>
+            <option value="sirena">Sirena mákina</option>
+          </select>
+          <select id="fxBars">
+            <option value="1">1 compás</option>
+            <option value="2">2 compases</option>
+            <option value="4" selected>4 compases</option>
+            <option value="8">8 compases</option>
+          </select>
+          <button id="fxPlay">Escuchar</button>
+          <button id="fxDownload">Descargar MIDI</button>
+        </div>
+      </section>
+
     </div>
   </div>
 
@@ -588,7 +614,7 @@
   <footer>
     <span id="counterWrap"><img id="visitCounter" alt="visitas"></span>
     <label class="check" style="margin:0 8px"><input type="checkbox" id="privateMode"> modo privado</label>
-    · <span id="version">v49</span>
+    · <span id="version">v50</span>
   </footer>
 
 </div>
@@ -601,7 +627,7 @@
   <span id="status"></span>
 </div>
 
-<script src="engine.js?v=49"></script>
-<script src="app.js?v=49"></script>
+<script src="engine.js?v=50"></script>
+<script src="app.js?v=50"></script>
 </body>
 </html>
