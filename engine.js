@@ -385,8 +385,9 @@
           for (let i = 0; i < barOns.length; i++) {
             const strongInBar = (barOns[i].step % 4) === 0;
             if (i === 0) {
+              // v46: arranque variado — la 3ª o la 5ª del acorde abren la frase muchas veces
               cur = (startDeg == null)
-                ? chords[smooth ? 0 : pick(rnd, [0, 1, 2, 0])]
+                ? chords[smooth ? (rnd() < 0.3 ? 1 : 0) : pick(rnd, [0, 1, 2, 1])]
                 : clamp(startDeg, -1, 9);
             } else {
               const r = rnd();
@@ -418,7 +419,8 @@
         const buildArpMotif = (chords, startDeg, invert) => {
           const isAnchor = isAnchorStep;
           const m = [];
-          let cur = (startDeg == null) ? chords[0] : clamp(startDeg, -1, 9);
+          // v46: arranque variado también en los estilos de arpegio
+          let cur = (startDeg == null) ? chords[pick(rnd, [0, 1, 2, 1])] : clamp(startDeg, -1, 9);
           const dir = invert ? -1 : (rnd() < 0.5 ? 1 : -1);
           for (let i = 0; i < barOns.length; i++) {
             const stp = barOns[i].step;
@@ -440,6 +442,18 @@
           }
           return m;
         };
+        // v46: ajusta la octava de un segmento ENTERO (nunca nota a nota) para que
+        // quepa en el registro melódico sin romper el contorno del motivo
+        const fitsRange = (arr) => arr.every((d) => {
+          const m = midiOfDegree(o.rootPc, steps, d);
+          return m >= low && m <= high;
+        });
+        const fitOctaves = (arr) => {
+          for (const sh of [0, 7, -7, 14, -14, 21, -21]) {
+            if (arr.every((d) => fitsRange([d + sh]))) return sh;
+          }
+          return 0;
+        };
         const buildMotif = (chords, startDeg) => (
           ARP_STYLES[o.style] ? buildArpMotif(chords, startDeg, role === 'B') : buildBarMotif(chords, startDeg, false)
         );
@@ -449,8 +463,16 @@
           const pc = phraseCache;
           const t1 = chA[0] - pc.roots[0];
           const t2 = chB[0] - pc.roots[1];
-          const seg1 = pc.degs.slice(0, pc.barOns).map((d) => d + t1);
-          const seg2 = pc.degs.slice(pc.barOns).map((d) => d + t2);
+          // v46: transponer cada segmento con un desplazamiento único coherente
+          // (mantiene el contorno reconocible y el registro continuo)
+          const consShift = (seg, from) => {
+            let sh = 0;
+            while (seg[0] + sh - from > 4) sh -= 7;
+            while (from - (seg[0] + sh) > 4) sh += 7;
+            return seg.map((d) => d + sh);
+          };
+          const seg1 = consShift(pc.degs.slice(0, pc.barOns).map((d) => d + t1), pc.degs[0] + t1 - t1);
+          const seg2 = consShift(pc.degs.slice(pc.barOns).map((d) => d + t2), pc.degs[pc.barOns - 1] + t1);
           if (role === 'Avar') {
             motifDegs = stretch(seg1, gridBarOns).concat(stretch(seg2, rhythm.length - gridBarOns));
             // voice leading: octavas que continúan bien de una nota a la siguiente
@@ -470,14 +492,24 @@
               // v31: tampoco muta las anclas (primer pulso de cada tiempo) para no perder el anclaje
               if (stp % 4 !== 0 && !isAnchorStep(stp)) weak.push(i);
             }
-            if (weak.length && rnd() < 0.8) {
+            // v46: muta de 1 a 3 notas débiles y añade a veces un destello de octava,
+            // para que la frase varíe de verdad sin dejar de reconocerse el motivo
+            const nMut = 1 + (rnd() < 0.45 ? 1 : 0) + (rnd() < 0.25 ? 1 : 0);
+            for (let k = 0; k < nMut && weak.length; k++) {
+              const i = weak.splice(Math.floor(rnd() * weak.length), 1)[0];
+              motifDegs[i] = clamp(motifDegs[i] + pick(rnd, [1, -1, 2, -1]), -2, 10);
+            }
+            if (weak.length && rnd() < 0.22) {
               const i = weak[Math.floor(rnd() * weak.length)];
-              motifDegs[i] = clamp(motifDegs[i] + pick(rnd, [1, -1]), -2, 10);
+              motifDegs[i] = clamp(motifDegs[i] + 7, -2, 15);
             }
           } else {
             // cierre: primera mitad = el motivo, segunda = resolución descendente al acorde
             motifDegs = stretch(seg1, gridBarOns);
-            const desc = [nearestChordDegree(chB[0] + 4, chB), nearestChordDegree(chB[0] + 2, chB), chB[0]];
+            // v46: dos cadencias posibles para que el cierre no sea siempre igual
+            const desc = (rnd() < 0.5)
+              ? [nearestChordDegree(chB[0] + 4, chB), nearestChordDegree(chB[0] + 2, chB), chB[0]]
+              : [nearestChordDegree(chB[0] + 2, chB), chB[0], chB[2]];
             const tail = [];
             for (let i = 0; i < rhythm.length - gridBarOns; i++) {
               // tras la cadena descendente, pulso tónica-quinta hasta el remate final
@@ -487,18 +519,20 @@
           }
         } else {
           const startDeg = (role === 'B') ? Math.min(walk + 3 + Math.floor(rnd() * 2), 8) : null;
-          const mA = buildMotif(chA, startDeg);
+          let mA = buildMotif(chA, startDeg);
+          const shA = fitOctaves(mA);
+          if (shA) mA = mA.map((d) => d + shA);
           // compás 2 = EL MISMO motivo transportado al acorde siguiente (secuencia),
           // con voice leading: se elige la octava que continúa mejor desde el compás 1
           const t = chB[0] - chA[0];
           let prev = mA[mA.length - 1];
-          const mB = mA.map((d) => {
-            let dd = d + t;
-            while (dd - prev > 4) dd -= 7;
-            while (prev - dd > 4) dd += 7;
-            prev = dd;
-            return dd;
-          });
+          // v46: un único desplazamiento de octava para todo el compás 2 — el contorno
+          // del motivo se conserva EXACTO (el plegado nota a nota volteaba intervalos)
+          let shift = 0;
+          let d0 = mA[0] + t;
+          while (d0 + shift - prev > 4) shift -= 7;
+          while (prev - (d0 + shift) > 4) shift += 7;
+          const mB = mA.map((d) => d + t + shift + fitOctaves(mA.map((d2) => d2 + t + shift)));
           mB[mB.length - 1] = chB[0]; // remate en el acorde
           if (rnd() < 0.35) { // una nota débil distinta para que respire
             const weak = [];
@@ -618,7 +652,8 @@
     notes.push({
       start: cierreStart,
       dur: 4,
-      midi: fitRange(midiOfDegree(o.rootPc, steps, 0) + 12 * o.octave, low, high),
+      // v46: remate final variado — tónica o quinta según la semilla
+      midi: fitRange(midiOfDegree(o.rootPc, steps, pick(rnd, [0, 0, 4])) + 12 * o.octave, low, high),
       vel: 108,
     });
 
@@ -1244,7 +1279,64 @@
     });
   }
 
-  const api = { generate, generateArrangement, generateSection, generateChoir, generateScale, buildDrums, buildMidiFile, parseMidi, chordsFor, varyMidi, regridMidi, adjustMidiDensity, lengthenMidi, SECTION_DEFS, SCALES, STYLES, RHYTHMS, FIGURES, PURE_FIGURES, PROGRESSIONS, NOTE_NAMES, PPQ, STEPS_PER_BAR };
+  // ---- v46: variaciones REALES de la melodía actual (transformaciones, no regeneraciones) ----
+  function snapToScale(midi, rootPc, steps) {
+    let best = midi, bestDist = 999;
+    for (let d = -21; d <= 21; d++) {
+      const m = midiOfDegree(rootPc, steps, d);
+      const dist = Math.abs(m - midi);
+      if (dist < bestDist) { bestDist = dist; best = m; }
+    }
+    return best;
+  }
+
+  // Devuelve 3 variantes de `song` que comparten clave, progresión, ritmo y acordes:
+  // espejo (contorno invertido), contratiempo (+2 pasos) y arco (2ª mitad +1 octava)
+  function variations(song, o) {
+    o = o || {};
+    const rootPc = (o.rootPc != null) ? o.rootPc : (song.meta.rootPc != null ? song.meta.rootPc : 9);
+    const steps = song.meta.scaleSteps || (SCALES[o.scale] || SCALES.minor).steps;
+    const oct = (o.octave != null) ? o.octave : 0;
+    const low = 12 * (5 + oct);
+    const high = 12 * (6 + oct) + 11;
+    const notes = song.notes.slice().sort((a, b) => a.start - b.start || a.midi - b.midi);
+    const base = () => ({
+      chords: song.chords.map((c) => Object.assign({}, c)),
+      meta: Object.assign({}, song.meta),
+    });
+    const out = [];
+
+    // espejo: invierte el contorno melódico alrededor de la nota media (misma cadencia rítmica)
+    {
+      const mid = notes.reduce((a, n) => a + n.midi, 0) / Math.max(1, notes.length);
+      const v = base();
+      v.notes = notes.map((n) => Object.assign({}, n, {
+        midi: fitRange(snapToScale(Math.round(2 * mid - n.midi), rootPc, steps), low, high),
+      }));
+      v.meta.form = (song.meta.form || '') + ' · espejo';
+      out.push({ name: 'espejo', song: v });
+    }
+    // contratiempo: la melodía entra 2 pasos más tarde (mismo motivo, otro groove)
+    {
+      const v = base();
+      v.notes = notes.map((n) => Object.assign({}, n, { start: n.start + 2 }));
+      v.meta.form = (song.meta.form || '') + ' · contratiempo';
+      out.push({ name: 'contratiempo', song: v });
+    }
+    // arco: la segunda mitad sube una octava (tensión creciente, tipo breakdown de Atlantis)
+    {
+      const half = Math.floor((song.meta.totalSteps || 0) / 2);
+      const v = base();
+      v.notes = notes.map((n) => Object.assign({}, n, {
+        midi: n.start >= half ? fitRange(n.midi + 12, low, high) : n.midi,
+      }));
+      v.meta.form = (song.meta.form || '') + ' · arco';
+      out.push({ name: 'arco', song: v });
+    }
+    return out;
+  }
+
+  const api = { generate, generateArrangement, generateSection, generateChoir, generateScale, buildDrums, buildMidiFile, parseMidi, chordsFor, varyMidi, regridMidi, adjustMidiDensity, lengthenMidi, variations, snapToScale, SECTION_DEFS, SCALES, STYLES, RHYTHMS, FIGURES, PURE_FIGURES, PROGRESSIONS, NOTE_NAMES, PPQ, STEPS_PER_BAR };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.TranceEngine = api;
 })(typeof self !== 'undefined' ? self : this);

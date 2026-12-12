@@ -112,7 +112,7 @@ Layout en dos columnas para aprovechar la pantalla en horizontal (menos scroll v
 ### Densidad en todos los estilos (v30)
 El knob de **densidad** ahora controla el relleno en los 11 estilos: en *Uplifting arpegio*, *Psytrance*, *Trance gate* y *Ácido (303)* se caen las notas débiles (semicorcheas y contratiempos) cuando lo bajas, y los tiempos fuertes nunca desaparecen. La cantadita mantiene su frase clásica bajo el 75% y se rellena por encima.
 
-### Interfaz hardware "TranceGen MK-II" (v40 · compactada en v41 · piano roll y presets pulidos en v42 · menús en v43 · pulido visual en v44 · detalles Stitch en v45)
+### Interfaz hardware "TranceGen MK-II" (v40 · compactada en v41 · piano roll y presets pulidos en v42 · menús en v43 · pulido visual en v44 · detalles Stitch en v45 · musicalidad en v46)
 Rediseño visual completo con estética de hardware físico, generado con Google Stitch e integrado sin tocar el motor: chasis oscuro con texturas y tornillos, paneles en rack de dos columnas, botones táctiles 3D, LEDs cian/verde, botón de reproducción rojo tipo píldora y **pantalla LCD fija inferior** que mantiene la ayuda contextual (y los mensajes de estado, como "✓ v41 cargada"). El resumen de la melodía (compases, notas, BPM, id) vive en la ventanilla **PARCHE** de la cabecera. Todos los controles y funciones se conservan con sus mismos identificadores; el botón Reproducir cambia a icono ■/▶ sin recargar la página.
 
 En **v41** se compacta todo para caber en una sola pantalla sin scroll vertical: knobs rediseñados al estilo Stitch (bisel + tapa con brillo + pilón de lectura), presets como tarjetas compactas en 3 columnas, progresión en una fila de 4 grados y "MIDI externo" como franja horizontal bajo el Estudio.
@@ -124,6 +124,13 @@ En **v43**: los presets se apilan en un **menú desplegable "Banco de presets"**
 En **v44** (pulido visual): **tipografía unificada a una sola fuente** (Roboto Condensed, la de los botones, en toda la interfaz incluida la LCD), **eliminados todos los emojis decorativos** tipo WhatsApp (sustituidos por LEDs cian o texto limpio, también en la ayuda de la LCD), las casillas marcadas pasan de verde chillón a **cian**, el LED del chip de preset ya no pisa la primera letra, los botones de pestaña dejan de ser ovalados, el desplegable **Exportar** y el **input de importar MIDI** adoptan el mismo estilo hardware que el resto de botones.
 
 En **v45** (detalles del diseño Stitch): los **chips de preset** dejan de cortar el texto con "..." (ahora envuelve en dos líneas) y su LED pasa a la esquina derecha como en las tarjetas del diseño; el botón de semilla aleatoria recupera el **icono de dado** de Material Symbols (el mismo del diseño); las casillas se convierten en **LEDs rojos estilo hardware** (apagado/encendido, checkbox nativo oculto); y el LED **"DSP activo"** de la cabecera ahora es funcional: se ilumina en verde mientras suena la melodía y parpadea al generar una nueva.
+
+En **v46** (musicalidad, mejoras del motor):
+
+- **Arranques variados**: las frases ya no comienzan siempre en la tónica — según la semilla empiezan en la 3ª o la 5ª del acorde (y el remate final alterna tónica y quinta).
+- **El motivo evoluciona de verdad**: la frase Avar muta entre 1 y 3 notas débiles (a veces con destello de octava) y la cadencia de cierre tiene dos formas posibles.
+- **Contorno reconocible siempre**: corregido el voice leading — el compás 2 y los segmentos transportados mueven el motivo entero por octavas (antes se plegaba nota a nota y volteaba la dirección de las melodías).
+- **4 variaciones de verdad**: el botón de variaciones ahora exporta la melodía actual y 3 transformaciones suyas — **espejo** (contorno invertido), **contratiempo** (entra 2 pasos tarde) y **arco** (la segunda mitad sube una octava). Mismo motivo, mismo groove de acordes, distinto aire.
 
 ## Plugin para Logic Pro (Scripter)
 
