@@ -7,7 +7,7 @@
 <script>
   // Si publico una versión nueva, fuerza una recarga limpia una sola vez
   (function () {
-    var APP_VERSION = 47;
+    var APP_VERSION = 48;
     try {
       if (localStorage.getItem('tg-version') !== String(APP_VERSION)) {
         localStorage.setItem('tg-version', String(APP_VERSION));
@@ -403,8 +403,8 @@
             <label>Octava</label>
             <select id="octave">
               <option value="-1">-1 (grave)</option>
-              <option value="0" selected>0</option>
-              <option value="1">+1 (agudo)</option>
+              <option value="0">0</option>
+              <option value="1" selected>+1 (agudo)</option>
             </select>
           </div>
           <div class="field">
@@ -588,7 +588,7 @@
   <footer>
     <span id="counterWrap"><img id="visitCounter" alt="visitas"></span>
     <label class="check" style="margin:0 8px"><input type="checkbox" id="privateMode"> modo privado</label>
-    · <span id="version">v47</span>
+    · <span id="version">v48</span>
   </footer>
 
 </div>
@@ -601,7 +601,7 @@
   <span id="status"></span>
 </div>
 
-<script src="engine.js?v=47"></script>
-<script src="app.js?v=47"></script>
+<script src="engine.js?v=48"></script>
+<script src="app.js?v=48"></script>
 </body>
 </html>
