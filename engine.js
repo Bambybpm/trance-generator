@@ -1229,44 +1229,63 @@
   };
 
   function buildFx(o) {
-    const cfg = Object.assign({ fx: 'riser-escala', bars: 4, seed: 1234, rootPc: 9, scale: 'minor', octave: 1, bpm: 138 }, o);
+    // v51: configuración del FX — curva, cifra, octavas, afinación y registro
+    const cfg = Object.assign({ fx: 'riser-escala', bars: 4, seed: 1234, rootPc: 9, scale: 'minor', octave: 1, bpm: 138, curve: 'acelerada', rate: '1/16', span: 3, tune: 'auto', octShift: 0 }, o);
     const fx = FX_TYPES[cfg.fx] ? cfg.fx : 'riser-escala';
     const bars = clamp(cfg.bars | 0, 1, 8);
     const total = bars * STEPS_PER_BAR;
     const scaleDef = SCALES[cfg.scale] || SCALES.minor;
     const steps = scaleDef.steps;
     const rnd = mulberry32((((cfg.seed | 0) + 1) * 2654435761) >>> 0);
-    const center = clamp(60 + (cfg.rootPc % 12) + 12 * (cfg.octave | 0), 36, 96);
+    const span = clamp(cfg.span | 0, 1, 4);           // octavas de barrido
+    const center = clamp(60 + (cfg.rootPc % 12) + 12 * ((cfg.octave | 0) + (cfg.octShift | 0)), 33, 96);
     const notes = [];
     const bends = [];
-    // crescendo acelerado (como un riser de verdad: remata fuerte al final)
-    const cres = (i, n, a, b) => Math.round(a + (b - a) * Math.pow(n <= 1 ? 1 : i / (n - 1), 1.6));
+    let bendRange = 0; // rango de pitch bend que se escribe como RPN (0 = sin bend)
+    // v51: curva del crescendo/sweep — suave, lineal o acelerada (dispara al final)
+    const exp = { suave: 0.7, lineal: 1, acelerada: 1.6 }[cfg.curve] || 1.6;
+    const cres = (i, n, a, b) => Math.round(a + (b - a) * Math.pow(n <= 1 ? 1 : i / (n - 1), exp));
 
-    if (fx === 'riser-escala' || fx === 'riser-cromatico') {
-      // subida de ~3 octavas: por la escala (uplifting) o por semitonos (tensión mákina)
-      const span = fx === 'riser-cromatico' ? 36 : 21;
-      const n = Math.min(span, total);
-      const gap = total / n;
-      for (let i = 0; i < n; i++) {
-        const midi = (fx === 'riser-cromatico')
-          ? clamp(center - 12 + i, 21, 108)
-          : midiOfDegree(cfg.rootPc % 12, steps, i);
-        notes.push({ start: i * gap, dur: Math.max(0.4, gap * 0.85), midi, vel: cres(i, n, 40, 122) });
+    if (fx === 'riser-escala' || fx === 'riser-cromatico' || fx === 'downlifter') {
+      // v51: riser/downlifter configurable — cifra (1/8..1/32, glide), octavas (1-4),
+      // afinación (escala de la app o cromático para samples y voces) y curva.
+      // La subida SIEMPRE ocupa los compases completos: la cifra reparte las notas.
+      const down = fx === 'downlifter';
+      const wantChromatic = (fx === 'riser-cromatico') ? (cfg.tune !== 'escala') : (cfg.tune === 'cromatico');
+      const setN = wantChromatic ? 12 : 7; // notas por octava del barrido
+      const octUp = 12 * ((cfg.octave | 0) + (cfg.octShift | 0)); // v51: la octava y el registro SÍ afectan al barrido diatónico
+      if (cfg.rate === 'glide' && !down) {
+        // glide: una nota sostenida y el barrido entero lo hace el pitch bend
+        notes.push({ start: 0, dur: total, midi: clamp(center - span * 6, 21, 108), vel: 112 });
+        bendRange = Math.min(24, span * 12);
+        const nB = total * 4;
+        for (let i = 0; i <= nB; i++) {
+          const pos = i / nB;
+          bends.push({ start: (i * total) / nB, value: Math.round(-8192 + 16383 * Math.pow(pos, exp)) });
+        }
+      } else {
+        const gapSteps = { '1/8': 2, '1/16': 1, '1/32': 0.5 }[cfg.rate] || 1;
+        const slots = Math.max(1, Math.floor(total / gapSteps));
+        const n = Math.min(span * setN, slots);
+        const gap = total / n;
+        for (let i = 0; i < n; i++) {
+          const idx = Math.round((i * (span * setN - 1)) / Math.max(1, n - 1));
+          const midi = wantChromatic
+            ? clamp((down ? center + span * 6 - (span * 12 - 1) + idx : center - span * 6 + idx), 21, 108)
+            : clamp(midiOfDegree(cfg.rootPc % 12, steps, down ? (span * 7 - 1 - idx) : idx) + octUp, 21, 108);
+          const pos = down ? (n - 1 - i) : i;
+          notes.push({ start: i * gap, dur: Math.max(0.3, gap * 0.85), midi, vel: cres(pos, n, 40, down ? 118 : 122) });
+        }
       }
     } else if (fx === 'riser-bend') {
       // riser "de verdad": una nota sostenida + barrido continuo de pitch bend
       // de -24 a +24 semitonos (el rango se escribe como RPN en el propio archivo)
       notes.push({ start: 0, dur: total, midi: clamp(center - 12, 21, 108), vel: 112 });
+      bendRange = Math.min(24, span * 12);
       const nB = total * 4;
       for (let i = 0; i <= nB; i++) {
-        bends.push({ start: (i * total) / nB, value: Math.round(-8192 + (16383 * i) / nB) });
-      }
-    } else if (fx === 'downlifter') {
-      // bajada de ~3 octavas perdiendo fuerza (el inverso del riser)
-      const n = Math.min(21, total);
-      const gap = total / n;
-      for (let i = 0; i < n; i++) {
-        notes.push({ start: i * gap, dur: Math.max(0.4, gap * 0.85), midi: midiOfDegree(cfg.rootPc % 12, steps, 20 - i), vel: cres(n - 1 - i, n, 40, 118) });
+        const pos = i / nB;
+        bends.push({ start: (i * total) / nB, value: Math.round(-8192 + 16383 * Math.pow(pos, exp)) });
       }
     } else if (fx === 'redoble') {
       // caja en semicorcheas con crescendo; el último compás acelera a 1/32 (pre-drop)
@@ -1302,6 +1321,7 @@
       for (let s = 0, i = 0; s < total; s += 2, i++) {
         notes.push({ start: s, dur: 1.8, midi: i % 2 ? Math.min(108, m + 2) : m, vel: 112 });
       }
+      bendRange = 12;
       const nB = total * 2;
       for (let i = 0; i <= nB; i++) {
         bends.push({ start: (i * total) / nB, value: Math.round(683 * Math.sin((i * Math.PI) / 4)) });
@@ -1321,7 +1341,8 @@
         bars,
         totalSteps: total,
         ticksPerStep: TICKS_PER_STEP,
-        bendRange: fx === 'riser-bend' ? 24 : (fx === 'sirena' ? 12 : 0),
+        bendRange,
+        curve: cfg.curve, rate: cfg.rate, span, tune: cfg.tune, octShift: cfg.octShift | 0,
         drumsFx: fx === 'redoble',
       },
     };

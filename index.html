@@ -7,7 +7,7 @@
 <script>
   // Si publico una versión nueva, fuerza una recarga limpia una sola vez
   (function () {
-    var APP_VERSION = 50;
+    var APP_VERSION = 51;
     try {
       if (localStorage.getItem('tg-version') !== String(APP_VERSION)) {
         localStorage.setItem('tg-version', String(APP_VERSION));
@@ -279,6 +279,7 @@
 
   /* Piano roll */
   #roll { width: 100%; height: clamp(150px, 24vh, 225px); background: #040811; border: 1px solid var(--line); border-radius: 6px; display: block; cursor: crosshair; box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.8); margin-top: 4px; }
+  #fxRoll { width: 100%; height: 110px; background: #040811; border: 1px solid var(--line); border-radius: 6px; display: block; box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.8); margin-top: 6px; }
   .hint { color: var(--dim); font-size: 11px; margin-top: 5px; }
 
   /* Menú exportar */
@@ -577,6 +578,47 @@
           <button id="fxPlay">Escuchar</button>
           <button id="fxDownload">Descargar MIDI</button>
         </div>
+        <div class="midirow" id="fxConfigRow">
+          <label class="check" data-help="CURVA DEL RISER: suave se dispara pronto, lineal es recta y acelerada dispara al final (drop)">Curva
+            <select id="fxCurve">
+              <option value="suave">Suave</option>
+              <option value="lineal">Lineal</option>
+              <option value="acelerada" selected>Acelerada</option>
+            </select>
+          </label>
+          <label class="check" data-help="CIFRA DEL RISER: densidad de notas (1/8 a 1/32) o glide = una nota con pitch bend continuo">Cifra
+            <select id="fxRate">
+              <option value="1/8">1/8</option>
+              <option value="1/16" selected>1/16</option>
+              <option value="1/32">1/32</option>
+              <option value="glide">Glide</option>
+            </select>
+          </label>
+          <label class="check" data-help="OCTAVAS DEL BARRIDO: 1 a 4 octavas que sube (o baja) el riser">Octavas
+            <select id="fxSpan">
+              <option value="1">1</option>
+              <option value="2">2</option>
+              <option value="3" selected>3</option>
+              <option value="4">4</option>
+            </select>
+          </label>
+          <label class="check" data-help="AFINACION: escala de la app (musical) o cromatico (todos los semitonos, para samples y voces - estilo Anyma)">Afinación
+            <select id="fxTune">
+              <option value="auto" selected>Auto</option>
+              <option value="escala">Escala</option>
+              <option value="cromatico">Cromático</option>
+            </select>
+          </label>
+          <label class="check" data-help="REGISTRO: sube (-1) o baja (+1) el registro del FX; +1 para voces y samples agudos">Registro
+            <select id="fxOct">
+              <option value="-1">-1</option>
+              <option value="0" selected>0</option>
+              <option value="1">+1</option>
+            </select>
+          </label>
+        </div>
+        <canvas id="fxRoll" width="920" height="110"></canvas>
+        <div class="hint" id="fxRollHint" style="margin-top:2px">Vista del FX — notas en cian, pitch bend en rojo, caja en gris</div>
       </section>
 
     </div>
@@ -614,7 +656,7 @@
   <footer>
     <span id="counterWrap"><img id="visitCounter" alt="visitas"></span>
     <label class="check" style="margin:0 8px"><input type="checkbox" id="privateMode"> modo privado</label>
-    · <span id="version">v50</span>
+    · <span id="version">v51</span>
   </footer>
 
 </div>
@@ -627,7 +669,7 @@
   <span id="status"></span>
 </div>
 
-<script src="engine.js?v=50"></script>
-<script src="app.js?v=50"></script>
+<script src="engine.js?v=51"></script>
+<script src="app.js?v=51"></script>
 </body>
 </html>
