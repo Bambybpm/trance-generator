@@ -1014,7 +1014,7 @@
     });
   }
 
-  // ---------- FX (v55): risers y efectos de transición + 20 presets ----------
+  // ---------- FX (v56): risers y efectos de transición + 20 presets ----------
   let fxCur = null;
   let fxAudio = null;
   let fxPlaying = false;
@@ -1543,7 +1543,7 @@
     '#panelMidi': ['MIDI externo', 'Carga, varía y recupera tu propio archivo .mid. El LED se enciende cuando hay un MIDI cargado.'],
     '#panelFx': ['FX: risers y efectos', 'Genera risers, redobles, sub drops, impactos, stutters y sirenas de mákina, todo en MIDI. Son las transiciones que metes justo antes del drop.'],
     '#fxType': ['Tipo de FX', 'Riser de escala (sube por la escala con crescendo), cromático (semitonos), continuo (barrido real de pitch bend de ±24 semitonos), downlifter (bajada), redoble de caja pre-drop, sub drop, impacto, stutter de 1/32 y sirena de mákina.'],
-    '#fxBars': ['Duración del FX', 'De 1 a 64 compases (16, 32 y 64 incluidos). El clásico del uplifting: riser de 4 u 8 compases que remata justo al empezar el drop; los de 16 o más sirven para intros largas y breakdowns de cine.'],
+    '#fxBars': ['Duración del FX', 'De 1 a 64 compases (16, 32 y 64 incluidos). Más compases = FX más largo AL MISMO TEMPO: el barrido repite sus ciclos de octavas a la cifra elegida y termina en el pico. El clásico del uplifting: riser de 4 u 8 compases que remata justo al empezar el drop.'],
     '#fxDur': ['Rampa de duración', 'Cómo evoluciona la longitud de las notas del riser: Fija las mantiene iguales; Acelera las acorta progresivamente (sensación de velocidad y urgencia, como cuando las recortas a mano en Logic); Ralentiza las alarga (tensión que se frena). El pitch bend continuo (Glide) no se ve afectado.'],
     '#fxLed': ['LED del FX', 'Se enciende en amarillo parpadeante mientras suena el FX: así ves de un vistazo que el módulo de efectos está activo, incluso con la ventana en segundo plano.'],
     '#fxLoop': ['Loop del FX', 'Repite la escucha del efecto en bucle, como el Loop de la melodía. Así oyes al instante los cambios de curva, cifra, duración o dirección mientras ajustas — el FX se relanza con cada cambio.'],
@@ -1554,7 +1554,7 @@
     '#fxCurveKnobWrap': ['Knob de curva', 'Forma del crescendo: a la izquierda (0%) el FX se dispara pronto; a la derecha (100%) aguanta callado y explota al final (la típica del drop). Afecta a risers, downlifter, redoble, stutter y sirena (el impacto y el sub drop son puntuales). Con el Loop activo se oye el cambio al instante mientras arrastras. Doble clic vuelve al 70%.'],
     '#fxDir': ['Dirección del barrido', 'Sube (riser clásico), baja (downlifter), sube y baja, o baja y sube — todo dentro de los mismos compases. En Auto el downlifter baja y el resto sube. Afecta a los 4 tipos de riser.'],
     '#fxLfo': ['LFO del FX', 'Modula el volumen del efecto: triangular = swell rítmico; cuadrada (Gate) = cortes secos, muy psytrance. En el glide con pitch bend se oye como vibrato.'],
-    '#fxRate': ['Cifra del riser', 'Densidad de notas: 1/8, 1/16 o 1/32; Glide = una sola nota sostenida cuyo barrido lo hace el pitch bend (la más cinematográfica, estilo Anyma).'],
+    '#fxRate': ['Cifra del riser', 'Densidad real de notas: 1/8, 1/16 o 1/32 (16 notas por compás en 1/16, sea cual sea la duración). Alargar los compases añade más ciclos del barrido, no lo ralentiza. Glide = una sola nota sostenida cuyo barrido lo hace el pitch bend (la más cinematográfica, estilo Anyma).'],
     '#fxSpan': ['Octavas del barrido', 'De 1 a 4 octavas que sube (o baja) el riser. 3-4 octavas para un pre-drop épico; 1-2 para transiciones sutiles.'],
     '#fxTune': ['Afinación del FX', 'Escala usa la tonalidad de la app; Cromático sube por semitonos, pensado para samples y voces (estilo Anyma) donde el tono exacto importa menos que la tensión.'],
     '#fxOct': ['Registro del FX', 'Baja (-1) o sube (+1) el registro del barrido. +1 en cromático para poner un riser encima de una voz sin taparla.'],
@@ -1731,6 +1731,6 @@
   refreshPresetList();
   generate();
   // indicador de versión: si no pone v8, el navegador tiene una copia vieja en caché
-  $('status').textContent = '✓ v55 cargada';
+  $('status').textContent = '✓ v56 cargada';
   setTimeout(() => { if (!$('status').textContent.startsWith('ℹ')) $('status').textContent = ''; }, 3000);
 })();
