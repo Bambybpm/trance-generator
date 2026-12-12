@@ -410,6 +410,7 @@
   $('resetAll').addEventListener('click', () => {
     applyOpts(Object.assign({}, DEFAULTS));
     imported = null; importedBase = null; lastImpOct = 0; $('midiOriginal').disabled = true; syncMidiLed();
+    resetFx();
     generate();
     $('status').textContent = 'Configuración de fábrica restaurada';
     setTimeout(() => { if ($('status').textContent.startsWith('\u2139')) $('status').textContent = ''; }, 3000);
@@ -712,15 +713,16 @@
     setTimeout(() => setDspLed(playing), 550);
   }
 
-  // v40: botón de transporte hardware (icono + etiqueta, sin machacar el interior)
+  // v55: botón de transporte redondo (solo icono, como el del FX)
   function setPlayBtn(on) {
     const b = $('play');
     if (!b) return;
-    b.innerHTML = on
-      ? '<span class="play-icon" aria-hidden="true">■</span><span class="play-label">Parar</span>'
-      : '<span class="play-icon" aria-hidden="true">▶</span><span class="play-label">Reproducir</span>';
     b.classList.toggle('is-playing', on);
     b.classList.toggle('active', on);
+    b.title = on ? 'Parar' : 'Reproducir';
+    b.setAttribute('aria-label', b.title);
+    const ic = $('playIcon');
+    if (ic) ic.textContent = on ? '■' : '▶';
   }
 
   function play() {
@@ -1012,10 +1014,11 @@
     });
   }
 
-  // ---------- FX (v54): risers y efectos de transición + 20 presets ----------
+  // ---------- FX (v55): risers y efectos de transición + 20 presets ----------
   let fxCur = null;
   let fxAudio = null;
   let fxPlaying = false;
+  let fxStopTimer = null;
   function currentFx() {
     const o = opts();
     fxCur = E.buildFx({
@@ -1117,6 +1120,7 @@
     setFxPlayBtn(false);
     setFxLed(false);
     setDspLed(false);
+    if (fxStopTimer) { clearTimeout(fxStopTimer); fxStopTimer = null; }
     if (fxRollTimer) { clearInterval(fxRollTimer); fxRollTimer = null; }
     drawFxRoll(-1);
     if (fxAudio) { fxAudio.close(); fxAudio = null; }
@@ -1124,6 +1128,14 @@
   function playFx() {
     if (fxPlaying) { stopFx(); return; }
     stop(); // corta la melodía si estaba sonando
+    startFx();
+  }
+  // v55: arranque del FX separado del toggle, para el Loop y para relanzar
+  // en vivo cuando cambias curva, cifra, duración… mientras suena
+  function startFx() {
+    if (fxStopTimer) { clearTimeout(fxStopTimer); fxStopTimer = null; }
+    if (fxRollTimer) { clearInterval(fxRollTimer); fxRollTimer = null; }
+    if (fxAudio) { fxAudio.close(); fxAudio = null; }
     const fx = currentFx();
     fxAudio = new (window.AudioContext || window.webkitAudioContext)();
     if (fxAudio.state === 'suspended') fxAudio.resume();
@@ -1155,7 +1167,7 @@
         f.type = 'highpass';
         f.frequency.value = 1400;
         const g = fxAudio.createGain();
-        const v = (n.vel / 127) * 0.5;
+        const v = Math.pow(n.vel / 127, 1.5) * 0.55; // v55: curva más notoria en la escucha
         g.gain.setValueAtTime(v, t);
         g.gain.exponentialRampToValueAtTime(0.0001, t + 0.1);
         src.connect(f); f.connect(g); g.connect(master);
@@ -1168,7 +1180,7 @@
         const osc = fxAudio.createOscillator();
         osc.type = 'sawtooth';
         const g = fxAudio.createGain();
-        const v = (n.vel / 127) * 0.3;
+        const v = Math.pow(n.vel / 127, 1.7) * 0.36; // v55: curva más notoria en la escucha
         g.gain.setValueAtTime(0.0001, t);
         g.gain.exponentialRampToValueAtTime(v, t + 0.02);
         g.gain.exponentialRampToValueAtTime(0.0001, t + d);
@@ -1191,18 +1203,43 @@
         osc.start(t); osc.stop(t + d + 0.05);
       });
     }
-    setTimeout(() => { if (fxPlaying) stopFx(); }, (fx.meta.totalSteps * stepSec + 0.4) * 1000);
+    fxStopTimer = setTimeout(() => {
+      if (!fxPlaying) return;
+      if ($('fxLoop') && $('fxLoop').checked) startFx(); else stopFx();
+    }, (fx.meta.totalSteps * stepSec + 0.4) * 1000);
   }
+  // v55: si el FX está sonando, cualquier cambio (curva incluida) se oye al instante
+  const fxRerun = () => { currentFx(); if (fxPlaying) startFx(); };
   $('fxType').addEventListener('change', () => {
-    currentFx();
+    fxRerun();
     $('status').textContent = 'FX: ' + $('fxType').options[$('fxType').selectedIndex].text;
     setTimeout(() => $('status').textContent = '', 3000);
   });
-  $('fxBars').addEventListener('change', () => currentFx());
+  $('fxBars').addEventListener('change', fxRerun);
   ['fxDir', 'fxLfo', 'fxDur', 'fxRate', 'fxSpan', 'fxTune', 'fxOct'].forEach((id) => {
-    $(id).addEventListener('change', () => currentFx());
+    $(id).addEventListener('change', fxRerun);
   });
-  $('fxCurveK').addEventListener('change', () => currentFx());
+  $('fxCurveK').addEventListener('change', fxRerun);
+
+  // v55: restablecer todos los controles del panel FX a los valores por defecto
+  function resetFx() {
+    $('fxType').value = 'riser-escala';
+    $('fxBars').value = '4';
+    $('fxRate').value = '1/16';
+    $('fxSpan').value = '3';
+    $('fxTune').value = 'auto';
+    $('fxOct').value = '0';
+    $('fxDir').value = 'auto';
+    $('fxLfo').value = 'no';
+    $('fxDur').value = 'fija';
+    $('fxCurveK').value = '70';
+    drawKnob(knobs.fxKurve);
+    $('fxPreset').value = '';
+    currentFx();
+    $('status').textContent = 'FX: controles restablecidos';
+    setTimeout(() => $('status').textContent = '', 2500);
+  }
+  $('fxReset').addEventListener('click', resetFx);
 
   // v54: 20 presets de FX afinados — combos listos de un clic
   const FX_PRESETS = [
@@ -1506,13 +1543,15 @@
     '#panelMidi': ['MIDI externo', 'Carga, varía y recupera tu propio archivo .mid. El LED se enciende cuando hay un MIDI cargado.'],
     '#panelFx': ['FX: risers y efectos', 'Genera risers, redobles, sub drops, impactos, stutters y sirenas de mákina, todo en MIDI. Son las transiciones que metes justo antes del drop.'],
     '#fxType': ['Tipo de FX', 'Riser de escala (sube por la escala con crescendo), cromático (semitonos), continuo (barrido real de pitch bend de ±24 semitonos), downlifter (bajada), redoble de caja pre-drop, sub drop, impacto, stutter de 1/32 y sirena de mákina.'],
-    '#fxBars': ['Duración del FX', 'De 1 a 54 compases (ahora también 16, 32 y 54). El clásico del uplifting: riser de 4 u 8 compases que remata justo al empezar el drop; los de 16 o más sirven para intros largas y breakdowns de cine.'],
+    '#fxBars': ['Duración del FX', 'De 1 a 64 compases (16, 32 y 64 incluidos). El clásico del uplifting: riser de 4 u 8 compases que remata justo al empezar el drop; los de 16 o más sirven para intros largas y breakdowns de cine.'],
     '#fxDur': ['Rampa de duración', 'Cómo evoluciona la longitud de las notas del riser: Fija las mantiene iguales; Acelera las acorta progresivamente (sensación de velocidad y urgencia, como cuando las recortas a mano en Logic); Ralentiza las alarga (tensión que se frena). El pitch bend continuo (Glide) no se ve afectado.'],
     '#fxLed': ['LED del FX', 'Se enciende en amarillo parpadeante mientras suena el FX: así ves de un vistazo que el módulo de efectos está activo, incluso con la ventana en segundo plano.'],
+    '#fxLoop': ['Loop del FX', 'Repite la escucha del efecto en bucle, como el Loop de la melodía. Así oyes al instante los cambios de curva, cifra, duración o dirección mientras ajustas — el FX se relanza con cada cambio.'],
+    '#fxReset': ['Reset FX', 'Devuelve todos los controles del panel FX a su valor de fábrica: riser de escala, 4 compases, 1/16, 3 octavas, curva 70%, sin LFO ni rampa de duración. El Reset general de la app también lo ejecuta.'],
     '#fxPlay': ['Play del FX', 'Botón redondo de transporte: reproduce el efecto elegido con el BPM actual y pasa a cuadrado (stop) mientras suena. Doble función en un solo control.'],
     '#fxDownload': ['Descargar MIDI del FX', 'Exporta el efecto como .mid de 1 pista (con pitch bend incluido). Arrástralo a Logic sobre la pista de un synth y suena.'],
     '#fxPreset': ['Presets FX', '20 combos afinados listos: risers épicos y psy, riser sobre voz, downlifters, glide cinemático, sube-baja, redobles a tres cifras, sub drop, impacto, stutter, sirena mákina, gate psytrance y swell con vibrato. Al elegir uno se configuran curva, cifra, octavas, afinación, registro, dirección y LFO.'],
-    '#fxCurveKnobWrap': ['Knob de curva', 'Forma del crescendo: a la izquierda (0%) el FX se dispara pronto; a la derecha (100%) aguanta callado y explota al final (la típica del drop). Afecta a risers, downlifter, redoble, stutter y sirena; el impacto y el sub drop son puntuales y no lo usan. Doble clic vuelve al 70%.'],
+    '#fxCurveKnobWrap': ['Knob de curva', 'Forma del crescendo: a la izquierda (0%) el FX se dispara pronto; a la derecha (100%) aguanta callado y explota al final (la típica del drop). Afecta a risers, downlifter, redoble, stutter y sirena (el impacto y el sub drop son puntuales). Con el Loop activo se oye el cambio al instante mientras arrastras. Doble clic vuelve al 70%.'],
     '#fxDir': ['Dirección del barrido', 'Sube (riser clásico), baja (downlifter), sube y baja, o baja y sube — todo dentro de los mismos compases. En Auto el downlifter baja y el resto sube. Afecta a los 4 tipos de riser.'],
     '#fxLfo': ['LFO del FX', 'Modula el volumen del efecto: triangular = swell rítmico; cuadrada (Gate) = cortes secos, muy psytrance. En el glide con pitch bend se oye como vibrato.'],
     '#fxRate': ['Cifra del riser', 'Densidad de notas: 1/8, 1/16 o 1/32; Glide = una sola nota sostenida cuyo barrido lo hace el pitch bend (la más cinematográfica, estilo Anyma).'],
@@ -1559,7 +1598,7 @@
     '#gen': ['Generar melodía', 'Crea una melodía nueva con la configuración actual. Con otra semilla, melodía distinta: pulsa tantas veces como quieras.'],
     '#resetAll': ['Reset', 'Vuelve a la configuración de fábrica: limpia el MIDI cargado, los ajustes y genera de nuevo desde cero.'],
     '#surprise': ['Sorpréndeme', 'Combo afinado al azar: estilo, escala y progresión que funcionan bien juntos. Ideal para descubrir sonidos nuevos.'],
-    '#play': ['▶ Reproducir / ■ Parar', 'Escucha la melodía con el sinte integrado, sin necesidad de nada conectado.'],
+    '#play': ['▶ Reproducir / ■ Parar', 'Botón redondo de transporte: escucha la melodía con el sinte integrado. El icono pasa a cuadrado (stop) mientras suena.'],
     '#drumPlayback': ['Batería en la escucha', 'Oye la batería (bombo, hats y palmas) mientras suena la melodía, tengas o no "Batería en el MIDI" marcado: esa casilla decide solo si la batería va al archivo exportado.'],
     '#loop': ['Loop', 'Repite la escucha en bucle: así oyes al instante los cambios de knobs y opciones mientras ajustas.'],
     '#exportMenu': ['Exportar', 'Abre el menú con todas las exportaciones: MIDI completo, solo lead, solo acordes, variaciones, batería y coros WAV.'],
@@ -1692,6 +1731,6 @@
   refreshPresetList();
   generate();
   // indicador de versión: si no pone v8, el navegador tiene una copia vieja en caché
-  $('status').textContent = '✓ v54 cargada';
+  $('status').textContent = '✓ v55 cargada';
   setTimeout(() => { if (!$('status').textContent.startsWith('ℹ')) $('status').textContent = ''; }, 3000);
 })();
