@@ -7,7 +7,7 @@
 <script>
   // Si publico una versión nueva, fuerza una recarga limpia una sola vez
   (function () {
-    var APP_VERSION = 51;
+    var APP_VERSION = 53;
     try {
       if (localStorage.getItem('tg-version') !== String(APP_VERSION)) {
         localStorage.setItem('tg-version', String(APP_VERSION));
@@ -579,19 +579,47 @@
           <button id="fxDownload">Descargar MIDI</button>
         </div>
         <div class="midirow" id="fxConfigRow">
-          <label class="check" data-help="CURVA DEL RISER: suave se dispara pronto, lineal es recta y acelerada dispara al final (drop)">Curva
-            <select id="fxCurve">
-              <option value="suave">Suave</option>
-              <option value="lineal">Lineal</option>
-              <option value="acelerada" selected>Acelerada</option>
+          <label class="check" data-help="PRESETS FX: 20 combos afinados listos (risers, downlifter, redobles, sub drop, impacto, gate psytrance...). Al elegir uno se configuran todos los controles del panel">Preset
+            <select id="fxPreset">
+              <option value="">— Elige preset FX —</option>
             </select>
           </label>
-          <label class="check" data-help="CIFRA DEL RISER: densidad de notas (1/8 a 1/32) o glide = una nota con pitch bend continuo">Cifra
+          <div class="knob" id="fxCurveKnobWrap">
+            <svg id="fxCurveKnob" width="64" height="64" viewBox="0 0 80 80" style="width:64px;height:64px">
+              <circle class="knob-bezel" cx="40" cy="40" r="37"></circle>
+              <circle class="knob-track" cx="40" cy="40" r="30" stroke-dasharray="141.4 188.5" transform="rotate(135 40 40)"></circle>
+              <path class="knob-arc" d=""></path>
+              <circle class="knob-body" cx="40" cy="40" r="22" fill="url(#knobCap)"></circle>
+              <line id="fxCurveKnobMark" class="knob-mark" x1="40" y1="40" x2="40" y2="22"></line>
+            </svg>
+            <div class="knob-val" id="fxCurveVal">70%</div>
+            <div class="knob-label">Curva</div>
+          </div>
+          <input type="range" id="fxCurveK" class="hidden" min="0" max="100" value="70">
+          <label class="check" data-help="CIFRA DEL RISER: densidad de notas (1/8 a 1/32) o glide = una nota con pitch bend continuo. En el redoble marca la velocidad de la caja">Cifra
             <select id="fxRate">
               <option value="1/8">1/8</option>
               <option value="1/16" selected>1/16</option>
               <option value="1/32">1/32</option>
               <option value="glide">Glide</option>
+            </select>
+          </label>
+          <label class="check" data-help="DIRECCION DEL BARRIDO: sube (riser), baja (downlifter), sube y baja, o baja y sube. En Auto el downlifter baja y el resto sube">Dirección
+            <select id="fxDir">
+              <option value="auto" selected>Auto</option>
+              <option value="subida">Sube</option>
+              <option value="bajada">Baja</option>
+              <option value="subida-bajada">Sube y baja</option>
+              <option value="bajada-subida">Baja y sube</option>
+            </select>
+          </label>
+          <label class="check" data-help="LFO DEL FX: triangular (swell rítmico) o cuadrado (gate con cortes), a 1/8 o 1/16. En el glide con bend suena como vibrato">LFO
+            <select id="fxLfo">
+              <option value="no" selected>No</option>
+              <option value="tri-1/8">Tri 1/8</option>
+              <option value="tri-1/16">Tri 1/16</option>
+              <option value="sq-1/8">Gate 1/8</option>
+              <option value="sq-1/16">Gate 1/16</option>
             </select>
           </label>
           <label class="check" data-help="OCTAVAS DEL BARRIDO: 1 a 4 octavas que sube (o baja) el riser">Octavas
@@ -618,7 +646,7 @@
           </label>
         </div>
         <canvas id="fxRoll" width="920" height="110"></canvas>
-        <div class="hint" id="fxRollHint" style="margin-top:2px">Vista del FX — notas en cian, pitch bend en rojo, caja en gris</div>
+        <div class="hint" id="fxRollHint" style="margin-top:2px">Vista del FX — notas en cian, pitch bend en rojo, caja en gris · cabezal rojo en reproducción</div>
       </section>
 
     </div>
@@ -656,7 +684,7 @@
   <footer>
     <span id="counterWrap"><img id="visitCounter" alt="visitas"></span>
     <label class="check" style="margin:0 8px"><input type="checkbox" id="privateMode"> modo privado</label>
-    · <span id="version">v51</span>
+    · <span id="version">v53</span>
   </footer>
 
 </div>
@@ -669,7 +697,7 @@
   <span id="status"></span>
 </div>
 
-<script src="engine.js?v=51"></script>
-<script src="app.js?v=51"></script>
+<script src="engine.js?v=53"></script>
+<script src="app.js?v=53"></script>
 </body>
 </html>

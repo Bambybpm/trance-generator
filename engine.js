@@ -1229,8 +1229,9 @@
   };
 
   function buildFx(o) {
-    // v51: configuración del FX — curva, cifra, octavas, afinación y registro
-    const cfg = Object.assign({ fx: 'riser-escala', bars: 4, seed: 1234, rootPc: 9, scale: 'minor', octave: 1, bpm: 138, curve: 'acelerada', rate: '1/16', span: 3, tune: 'auto', octShift: 0 }, o);
+    // v52: configuración del FX — curva (knob), cifra, octavas, afinación, registro,
+    // dirección del barrido (sube / baja / sube-baja / baja-sube) y LFO
+    const cfg = Object.assign({ fx: 'riser-escala', bars: 4, seed: 1234, rootPc: 9, scale: 'minor', octave: 1, bpm: 138, curve: 'acelerada', rate: '1/16', span: 3, tune: 'auto', octShift: 0, dir: 'auto', lfo: 'no', curveK: null }, o);
     const fx = FX_TYPES[cfg.fx] ? cfg.fx : 'riser-escala';
     const bars = clamp(cfg.bars | 0, 1, 8);
     const total = bars * STEPS_PER_BAR;
@@ -1242,9 +1243,21 @@
     const notes = [];
     const bends = [];
     let bendRange = 0; // rango de pitch bend que se escribe como RPN (0 = sin bend)
-    // v51: curva del crescendo/sweep — suave, lineal o acelerada (dispara al final)
-    const exp = { suave: 0.7, lineal: 1, acelerada: 1.6 }[cfg.curve] || 1.6;
+    // v52: curva del crescendo/sweep — el knob (curveK 0-100) manda si está presente;
+    // si no, el select (suave 0.7 / lineal 1 / acelerada 1.6)
+    const exp = (cfg.curveK != null)
+      ? 0.35 + (clamp(cfg.curveK | 0, 0, 100) / 100) * 2.65
+      : ({ suave: 0.7, lineal: 1, acelerada: 1.6 }[cfg.curve] || 1.6);
     const cres = (i, n, a, b) => Math.round(a + (b - a) * Math.pow(n <= 1 ? 1 : i / (n - 1), exp));
+    // v52: dirección del barrido — sube, baja, sube-baja (triángulo) o baja-sube
+    const DIRS = ['auto', 'subida', 'bajada', 'subida-bajada', 'bajada-subida'];
+    const dirShape = (d, t) => {
+      if (d === 'bajada') return 1 - t;
+      if (d === 'subida-bajada') return t <= 0.5 ? t * 2 : 2 - t * 2;
+      if (d === 'bajada-subida') return t <= 0.5 ? 1 - t * 2 : t * 2 - 1;
+      return t;
+    };
+    const dirReq = DIRS.includes(cfg.dir) ? cfg.dir : 'auto';
 
     if (fx === 'riser-escala' || fx === 'riser-cromatico' || fx === 'downlifter') {
       // v51: riser/downlifter configurable — cifra (1/8..1/32, glide), octavas (1-4),
@@ -1254,6 +1267,7 @@
       const wantChromatic = (fx === 'riser-cromatico') ? (cfg.tune !== 'escala') : (cfg.tune === 'cromatico');
       const setN = wantChromatic ? 12 : 7; // notas por octava del barrido
       const octUp = 12 * ((cfg.octave | 0) + (cfg.octShift | 0)); // v51: la octava y el registro SÍ afectan al barrido diatónico
+      const effDir = dirReq === 'auto' ? (down ? 'bajada' : 'subida') : dirReq;
       if (cfg.rate === 'glide' && !down) {
         // glide: una nota sostenida y el barrido entero lo hace el pitch bend
         notes.push({ start: 0, dur: total, midi: clamp(center - span * 6, 21, 108), vel: 112 });
@@ -1261,7 +1275,7 @@
         const nB = total * 4;
         for (let i = 0; i <= nB; i++) {
           const pos = i / nB;
-          bends.push({ start: (i * total) / nB, value: Math.round(-8192 + 16383 * Math.pow(pos, exp)) });
+          bends.push({ start: (i * total) / nB, value: Math.round(-8192 + 16383 * Math.pow(dirShape(effDir, pos), exp)) });
         }
       } else {
         const gapSteps = { '1/8': 2, '1/16': 1, '1/32': 0.5 }[cfg.rate] || 1;
@@ -1269,12 +1283,12 @@
         const n = Math.min(span * setN, slots);
         const gap = total / n;
         for (let i = 0; i < n; i++) {
-          const idx = Math.round((i * (span * setN - 1)) / Math.max(1, n - 1));
+          const t = n > 1 ? i / (n - 1) : 1;
+          const idx = Math.round(dirShape(effDir, t) * (span * setN - 1));
           const midi = wantChromatic
-            ? clamp((down ? center + span * 6 - (span * 12 - 1) + idx : center - span * 6 + idx), 21, 108)
-            : clamp(midiOfDegree(cfg.rootPc % 12, steps, down ? (span * 7 - 1 - idx) : idx) + octUp, 21, 108);
-          const pos = down ? (n - 1 - i) : i;
-          notes.push({ start: i * gap, dur: Math.max(0.3, gap * 0.85), midi, vel: cres(pos, n, 40, down ? 118 : 122) });
+            ? clamp(center - span * 6 + idx, 21, 108)
+            : clamp(midiOfDegree(cfg.rootPc % 12, steps, idx) + octUp, 21, 108);
+          notes.push({ start: i * gap, dur: Math.max(0.3, gap * 0.85), midi, vel: cres(i, n, 40, 122) });
         }
       }
     } else if (fx === 'riser-bend') {
@@ -1282,19 +1296,25 @@
       // de -24 a +24 semitonos (el rango se escribe como RPN en el propio archivo)
       notes.push({ start: 0, dur: total, midi: clamp(center - 12, 21, 108), vel: 112 });
       bendRange = Math.min(24, span * 12);
+      const effDirBend = dirReq === 'auto' ? 'subida' : dirReq;
       const nB = total * 4;
       for (let i = 0; i <= nB; i++) {
         const pos = i / nB;
-        bends.push({ start: (i * total) / nB, value: Math.round(-8192 + 16383 * Math.pow(pos, exp)) });
+        bends.push({ start: (i * total) / nB, value: Math.round(-8192 + 16383 * Math.pow(dirShape(effDirBend, pos), exp)) });
       }
     } else if (fx === 'redoble') {
-      // caja en semicorcheas con crescendo; el último compás acelera a 1/32 (pre-drop)
-      const last32 = total - STEPS_PER_BAR;
-      for (let s = 0; s < last32; s++) {
-        notes.push({ start: s, dur: 1, midi: 38, vel: cres(s, Math.max(1, last32), 30, 120) });
+      // caja con crescendo; la cifra es configurable (1/8, 1/16, 1/32) y el
+      // último compás acelera a 1/32 (pre-drop), salvo en 1/8
+      const step = { '1/8': 2, '1/16': 1, '1/32': 0.5, glide: 1 }[cfg.rate] || 1;
+      const accel = step <= 1;
+      const last32 = accel ? total - STEPS_PER_BAR : total;
+      for (let s = 0; s < last32; s += step) {
+        notes.push({ start: s, dur: step, midi: 38, vel: cres(s, Math.max(1, last32), 30, 120) });
       }
-      for (let s = last32; s < total; s += 0.5) {
-        notes.push({ start: s, dur: 0.5, midi: 38, vel: cres(Math.round((s - last32) * 2), STEPS_PER_BAR * 2, 110, 127) });
+      if (accel) {
+        for (let s = last32; s < total; s += 0.5) {
+          notes.push({ start: s, dur: 0.5, midi: 38, vel: cres(Math.round((s - last32) * 2), STEPS_PER_BAR * 2, 110, 127) });
+        }
       }
     } else if (fx === 'sub-drop') {
       // sub grave que sostiene y cae una octava a mitad de frase
@@ -1328,6 +1348,26 @@
       }
     }
 
+    // v52: LFO sobre el FX — triangular (swell) o cuadrado (gate), a 1/8 o 1/16;
+    // en el glide con pitch bend se aplica como vibrato
+    const lfo = (typeof cfg.lfo === 'string' && cfg.lfo !== 'no') ? cfg.lfo : null;
+    if (lfo) {
+      const sq = lfo.indexOf('sq') === 0;
+      const lfoSteps = lfo.indexOf('1/8') >= 0 ? 2 : 1;
+      if (notes.length === 1 && bends.length > 8) {
+        for (const b of bends) b.value = clamp(b.value + Math.round(750 * Math.sin((b.start / lfoSteps) * Math.PI)), -8192, 8191);
+      } else {
+        for (const n of notes) {
+          const ph = Math.sin((n.start / lfoSteps) * Math.PI);
+          if (sq) {
+            if (ph < 0) n.vel = Math.max(1, Math.round(n.vel * 0.3));
+          } else {
+            n.vel = clamp(Math.round(n.vel * (0.45 + 0.55 * (0.5 + 0.5 * ph))), 1, 127);
+          }
+        }
+      }
+    }
+
     return {
       notes,
       bends,
@@ -1343,6 +1383,9 @@
         ticksPerStep: TICKS_PER_STEP,
         bendRange,
         curve: cfg.curve, rate: cfg.rate, span, tune: cfg.tune, octShift: cfg.octShift | 0,
+        dir: dirReq === 'auto' ? (fx === 'downlifter' ? 'bajada' : 'subida') : dirReq,
+        lfo: lfo || 'no',
+        curveK: (cfg.curveK != null) ? clamp(cfg.curveK | 0, 0, 100) : null,
         drumsFx: fx === 'redoble',
       },
     };
