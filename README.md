@@ -152,6 +152,14 @@ En **v50** (sección de FX): nuevo panel **FX** para generar efectos de transici
 - **Duración de 1 a 8 compases** y BPM de la app. La semilla del panel de Carácter hace que cada FX sea ligeramente distinto y determinista.
 - **Escucha en el navegador** (incluido el barrido de pitch bend) y descarga de un .mid de 1 pista con nombre "FX: ...".
 
+En **v54** (FX más largo, más expresivo y panel compacto):
+
+- **Compases del FX hasta 54**: el desplegable de duración añade **16, 32 y 54 compases**, para risers de intros largas y breakdowns de cine (el motor acepta hasta 64).
+- **Rampa de duración de notas (Fija / Acelera / Ralentiza)**: en los risers y downlifter, Acelera acorta las notas progresivamente (el efecto de velocidad que hacías a mano en Logic) y Ralentiza las va alargando (tensión que se frena). El barrido Glide no se ve afectado.
+- **La curva afecta a más FX**: además de risers y downlifter, ahora modula el crescendo del **redoble, el stutter y la sirena**; el impacto y el sub drop son puntuales y no la usan.
+- **Botón de play redondo** para el FX (cambia a stop mientras suena) y **LED amarillo parpadeante** en el panel mientras el módulo de FX está activo.
+- **Layout compacto**: la barra de acciones (Generar melodía, Sorpréndeme, Reset, Exportar…) se integra en el transporte del piano roll y el panel FX pasa a dos columnas, aprovechando el espacio izquierdo.
+
 En **v53** (20 presets de FX), un desplegable **Preset** al principio del panel FX carga de un clic combos ya afinados: riser épico de 8 compases, pre-drop uplifting, riser psy 1/32, dos risers sobre voz (+1), downlifters, glide cinemático, bend etéreo, sube-baja psy, baja-sube, tres redobles (clásico, rápido, anuncio), sub drop, impacto al drop, stutter psy, sirena mákina, gate psytrance y swell con vibrato. Al elegir uno se configuran tipo, compases, cifra, octavas, afinación, registro, dirección, LFO y curva — y después puedes retocar cualquier control.
 
 En **v52** (el FX se dirige, se modula y se ve sonar), completando el panel FX:

@@ -1231,9 +1231,9 @@
   function buildFx(o) {
     // v52: configuración del FX — curva (knob), cifra, octavas, afinación, registro,
     // dirección del barrido (sube / baja / sube-baja / baja-sube) y LFO
-    const cfg = Object.assign({ fx: 'riser-escala', bars: 4, seed: 1234, rootPc: 9, scale: 'minor', octave: 1, bpm: 138, curve: 'acelerada', rate: '1/16', span: 3, tune: 'auto', octShift: 0, dir: 'auto', lfo: 'no', curveK: null }, o);
+    const cfg = Object.assign({ fx: 'riser-escala', bars: 4, seed: 1234, rootPc: 9, scale: 'minor', octave: 1, bpm: 138, curve: 'acelerada', rate: '1/16', span: 3, tune: 'auto', octShift: 0, dir: 'auto', lfo: 'no', curveK: null, durramp: 'fija' }, o);
     const fx = FX_TYPES[cfg.fx] ? cfg.fx : 'riser-escala';
-    const bars = clamp(cfg.bars | 0, 1, 8);
+    const bars = clamp(cfg.bars | 0, 1, 64); // v54: hasta 64 compases (16, 32, 54...)
     const total = bars * STEPS_PER_BAR;
     const scaleDef = SCALES[cfg.scale] || SCALES.minor;
     const steps = scaleDef.steps;
@@ -1288,7 +1288,10 @@
           const midi = wantChromatic
             ? clamp(center - span * 6 + idx, 21, 108)
             : clamp(midiOfDegree(cfg.rootPc % 12, steps, idx) + octUp, 21, 108);
-          notes.push({ start: i * gap, dur: Math.max(0.3, gap * 0.85), midi, vel: cres(i, n, 40, 122) });
+          let dur = Math.max(0.3, gap * 0.85);
+          if (cfg.durramp === 'acelera') dur = Math.max(0.15, dur * (1 - 0.75 * t)); // notas cada vez mas cortas: sensacion de aceleracion
+          else if (cfg.durramp === 'ralentiza') dur = Math.max(0.3, dur * (0.35 + 0.65 * t));
+          notes.push({ start: i * gap, dur, midi, vel: cres(i, n, 40, 122) });
         }
       }
     } else if (fx === 'riser-bend') {
@@ -1330,16 +1333,17 @@
       notes.push({ start: 0, dur: 8, midi: clamp(midiOfDegree(cfg.rootPc % 12, steps, 0) - 24, 21, 108), vel: 127 });
       notes.push({ start: 4, dur: 4, midi: clamp(midiOfDegree(cfg.rootPc % 12, steps, 0), 21, 108), vel: 100 });
     } else if (fx === 'stutter') {
-      // repeticiones de 1/32 sobre una nota alta (gate FX)
+      // repeticiones de 1/32 sobre una nota alta (gate FX) con envelope de curva
       const m = clamp(center + 7, 21, 108);
       for (let s = 0, i = 0; s < total; s += 0.5, i++) {
-        notes.push({ start: s, dur: 0.35, midi: m, vel: i % 8 === 0 ? 120 : (i % 2 === 0 ? 96 : 78) });
+        const env = 0.35 + 0.65 * Math.pow(Math.min(1, s / Math.max(1, total - 0.5)), exp);
+        notes.push({ start: s, dur: 0.35, midi: m, vel: clamp(Math.round((i % 8 === 0 ? 120 : (i % 2 === 0 ? 96 : 78)) * env), 1, 127) });
       }
     } else if (fx === 'sirena') {
       // dos notas vecinas alternándose con vibrato de pitch bend (clásico de mákina)
       const m = clamp(center - 12, 21, 108);
       for (let s = 0, i = 0; s < total; s += 2, i++) {
-        notes.push({ start: s, dur: 1.8, midi: i % 2 ? Math.min(108, m + 2) : m, vel: 112 });
+        notes.push({ start: s, dur: 1.8, midi: i % 2 ? Math.min(108, m + 2) : m, vel: clamp(Math.round(70 + 55 * Math.pow(Math.min(1, s / Math.max(1, total - 2)), exp)), 1, 127) });
       }
       bendRange = 12;
       const nB = total * 2;
@@ -1383,6 +1387,7 @@
         ticksPerStep: TICKS_PER_STEP,
         bendRange,
         curve: cfg.curve, rate: cfg.rate, span, tune: cfg.tune, octShift: cfg.octShift | 0,
+        durramp: (cfg.durramp === 'acelera' || cfg.durramp === 'ralentiza') ? cfg.durramp : 'fija',
         dir: dirReq === 'auto' ? (fx === 'downlifter' ? 'bajada' : 'subida') : dirReq,
         lfo: lfo || 'no',
         curveK: (cfg.curveK != null) ? clamp(cfg.curveK | 0, 0, 100) : null,
