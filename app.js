@@ -293,6 +293,7 @@
     } else if ($('status').textContent.includes('ejercicio fijo')) {
       $('status').textContent = '';
     }
+    pulseDsp(); // v45: el LED de la cabecera parpadea al generar
   }
 
   // ---------- Knobs (v11) ----------
@@ -697,6 +698,18 @@
   // ---------- Reproducción ----------
   function noteFreq(midi) { return 440 * Math.pow(2, (midi - 69) / 12); }
 
+  // v45: LED "DSP activo" de la cabecera — encendido mientras suena, parpadea al generar
+  function setDspLed(on) {
+    const led = $('dspLed');
+    if (!led) return;
+    led.classList.toggle('led-green-on', on);
+    led.classList.toggle('led-off', !on);
+  }
+  function pulseDsp() {
+    setDspLed(true);
+    setTimeout(() => setDspLed(playing), 550);
+  }
+
   // v40: botón de transporte hardware (icono + etiqueta, sin machacar el interior)
   function setPlayBtn(on) {
     const b = $('play');
@@ -715,6 +728,7 @@
     if (audio.state === 'suspended') audio.resume();
     playing = true;
     setPlayBtn(true);
+    setDspLed(true);
 
     const stepSec = 60 / song.meta.bpm / 4;
     const t0 = audio.currentTime + 0.1;
@@ -831,6 +845,7 @@
   function stop() {
     playing = false;
     setPlayBtn(false);
+    setDspLed(false);
     if (playTimer) { clearTimeout(playTimer); playTimer = null; }
     if (playRAF) { cancelAnimationFrame(playRAF); playRAF = null; }
     playStartInfo = null;
@@ -1259,7 +1274,8 @@
     '#includeDrums': ['Batería en el MIDI', 'Añade una pista de batería (bombo, hats, clap) al MIDI exportado.'],
     '#choirTone': ['Voz de coro', 'El color del coro en la escucha y en el WAV: angelical (aah), infantil (agudo y brillante) o gregoriano (grave).'],
     '#seed': ['Semilla', 'El número del que nace la melodía: la misma semilla con la misma configuración da siempre la misma melodía.'],
-    '#randSeed': ['Semilla aleatoria', 'Cambia la semilla al azar y genera una melodía nueva al instante.'],
+    '#randSeed': ['Semilla aleatoria', 'Pulsa el dado: cambia la semilla al azar y genera una melodía nueva al instante.'],
+    '#dspLed': ['DSP activo', 'LED de actividad del motor: se ilumina en verde mientras suena la melodía y parpadea al generar una nueva.'],
     '#bpmKnobWrap': ['Knob BPM', 'Tempo del track. Arrastra verticalmente sobre el knob; doble clic lo devuelve a 138.'],
     '#densKnobWrap': ['Knob Densidad', 'Cuántas notas lleva la melodía: a la izquierda minimal, a la derecha rellenona. Los tiempos fuertes nunca desaparecen. Doble clic lo devuelve al 70%.'],
     '#progPreset': ['Plantilla de progresión', 'Progresiones de 4 grados ya hechas (i–VI–III–VII, etc.). "Personalizada" te deja elegir grado a grado.'],
@@ -1400,6 +1416,6 @@
   refreshPresetList();
   generate();
   // indicador de versión: si no pone v8, el navegador tiene una copia vieja en caché
-  $('status').textContent = '✓ v44 cargada';
+  $('status').textContent = '✓ v45 cargada';
   setTimeout(() => { if (!$('status').textContent.startsWith('ℹ')) $('status').textContent = ''; }, 3000);
 })();
